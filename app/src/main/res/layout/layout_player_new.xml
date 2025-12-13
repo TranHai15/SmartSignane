@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rootLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- Current Container - Đang hiển thị -->
+    <FrameLayout
+        android:id="@+id/currentContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FFFFFF"
+        android:visibility="visible" />
+
+    <!-- Next Container - Đã preload, chờ sẵn (invisible) -->
+    <FrameLayout
+        android:id="@+id/nextContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FFFFFF"
+        android:visibility="gone" />
+
+    <!-- Default Image (khi chưa có media) -->
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/ivDefault"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="center"
+        android:visibility="gone"
+        tools:srcCompat="@drawable/ic_background" />
+
+</FrameLayout>
+

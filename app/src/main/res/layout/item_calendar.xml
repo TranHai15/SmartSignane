@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:gravity="center_horizontal"
+    android:padding="@dimen/dimen_2">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/llBackground"
+        android:layout_width="match_parent"
+        android:orientation="vertical"
+        android:layout_height="wrap_content"
+        android:background="@drawable/shape_white_background_gray_stroke_corner_16"
+        android:gravity="center_horizontal"
+        android:paddingVertical="@dimen/dimen_10"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tvDayOfMonth"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/black"
+            android:maxLines="1"
+            android:text="01"
+            android:textSize="@dimen/text_size_16" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tvDayOfWeek"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/black"
+            android:maxLines="1"
+            android:text="TH 2"
+            android:textSize="@dimen/text_size_10" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/ivVideoList"
+            android:layout_width="@dimen/dimen_14"
+            android:layout_height="@dimen/dimen_14"
+            app:srcCompat="@drawable/ic_video_list"
+            android:layout_marginTop="@dimen/dimen_4"
+            />
+
+<!--        <androidx.appcompat.widget.AppCompatImageView-->
+<!--            android:id="@+id/ivImageList"-->
+<!--            android:layout_width="@dimen/dimen_14"-->
+<!--            android:layout_height="@dimen/dimen_14"-->
+<!--            app:srcCompat="@drawable/ic_image_list"-->
+<!--            android:layout_marginTop="@dimen/dimen_4"-->
+<!--            />-->
+
+<!--        <androidx.appcompat.widget.AppCompatImageView-->
+<!--            android:id="@+id/ivPlayList"-->
+<!--            android:layout_width="@dimen/dimen_14"-->
+<!--            android:layout_height="@dimen/dimen_14"-->
+<!--            app:srcCompat="@drawable/ic_play_list"-->
+<!--            android:layout_marginTop="@dimen/dimen_4"-->
+<!--            />-->
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

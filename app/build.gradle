@@ -1,0 +1,135 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.google.gms.google-services'
+    id 'com.google.firebase.crashlytics'
+}
+
+android {
+    namespace 'com.gosmartsignage.player'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.gosmartsignage.player"
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName "0.0.1"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        def formattedDate = new Date().format('MM.dd.yyyy')
+        setProperty "archivesBaseName", "XiboAds_v${versionName}_(${versionCode})_${formattedDate}"
+    }
+
+    signingConfigs {
+        releaseConfig {
+            storeFile file('..//key.jks')
+            storePassword 'gosmartsignage'
+            keyAlias 'gosmartsignage'
+            keyPassword 'gosmartsignage'
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.releaseConfig
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+
+        debug {
+            signingConfig signingConfigs.releaseConfig
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+    
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+dependencies {
+
+    implementation 'androidx.core:core-ktx:1.10.1'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.10.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1'
+    testImplementation 'junit:junit:4.13.2'
+    implementation "com.github.bumptech.glide:glide:4.12.0"
+    annotationProcessor 'com.github.bumptech.glide:compiler:4.12.0'
+    implementation "jp.wasabeef:glide-transformations:4.3.0"
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+    implementation "androidx.work:work-runtime-ktx:2.9.0"
+    implementation("org.greenrobot:eventbus:3.3.1")
+//    implementation 'com.microsoft.signalr:signalr:9.0.1'
+    implementation 'com.microsoft.signalr:signalr:3.1.4'
+
+//    implementation "com.github.fingerprintjs:fingerprint-android:2.1.0"
+
+//    implementation "com.github.Berkavc:TextLogger:1.0.7"
+
+    retrofit()
+
+//    implementation 'com.github.wseemann:FFmpegMediaMetadataRetriever-core:1.0.19'
+//    implementation 'com.github.wseemann:FFmpegMediaMetadataRetriever-native:1.0.19'
+
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation("com.google.firebase:firebase-crashlytics-ktx")
+    
+    // PDF Viewer - KHÔNG CẦN THƯ VIỆN BÊN NGOÀI
+    // ✅ Code mới trong CODE_MOI/ đã dùng native android.graphics.pdf.PdfRenderer
+    // ✅ Native API từ Android SDK (API 21+), project minSdk 28 → ✅ Hoàn toàn tương thích
+    // ✅ Không cần thêm dependency nào cả!
+    
+    // ❌ KHÔNG DÙNG - Thư viện này không tồn tại
+    // implementation "androidx.pdfviewer:pdfviewer:1.0.1"
+    
+    // ❌ KHÔNG DÙNG - Không có sẵn trên JitPack
+    // implementation 'com.github.barteksc:android-pdf-viewer:2.8.0'
+    
+    // ============================================
+    // NEW DEPENDENCIES - Media Player Refactor
+    // ============================================
+    
+    // Coil - Image Loading (thay thế Glide)
+    // ⚠️ Dùng version 2.5.0 để tương thích với Kotlin 1.8.x
+    // Coil 2.6+ yêu cầu Kotlin 2.0+
+    implementation "io.coil-kt:coil:2.5.0"
+    implementation "io.coil-kt:coil-gif:2.5.0"
+    
+    // ExoPlayer (Media3) - Video Player (thay thế VideoView)
+    implementation "androidx.media3:media3-exoplayer:1.4.1"
+    implementation "androidx.media3:media3-ui:1.4.1"
+    implementation "androidx.media3:media3-common:1.4.1"
+    
+    // Apryse SDK - PPTX Viewer (tùy chọn, cần download manual)
+    // ⚠️ Uncomment sau khi download từ https://dev.apryse.com/
+    // implementation files('libs/ApryseSDK.aar')
+}
+
+private void retrofit() {
+    dependencies.implementation "com.squareup.retrofit2:retrofit:2.9.0"
+    dependencies.implementation "com.google.code.gson:gson:2.10.1"
+    dependencies.implementation "com.squareup.retrofit2:converter-gson:2.9.0"
+    dependencies.implementation "com.squareup.okhttp3:logging-interceptor:4.11.0"
+    dependencies.implementation 'com.squareup.okhttp3:okhttp-urlconnection:3.3.1'
+    dependencies.implementation('com.squareup.retrofit2:converter-simplexml:2.1.0') {
+        exclude group: 'stax', module: 'stax-api'
+        exclude group: 'stax', module: 'stax'
+        exclude group: 'xpp3', module: 'xpp3'
+    }
+
+}

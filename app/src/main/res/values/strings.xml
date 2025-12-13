@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">GO SMARTSIGNAGE</string>
+    <string name="cms_config">Cấu hình kết nối CMS</string>
+    <string name="input_cms_address">Địa chỉ CMS</string>
+    <string name="input_folder_address">Thư mục hệ thống</string>
+    <string name="connect">Kết nối</string>
+    <string name="cancel">Cancel</string>
+    <string name="menu_change_logo">Thay đổi logo</string>
+    <string name="menu_config_cms">Cấu hình kết nối CMS</string>
+    <string name="menu_present_calendar">Lịch trình chiếu</string>
+    <string name="menu_config_system">Cấu hình hệ thống</string>
+    <string name="system_config">Cấu hình hệ thống</string>
+    <string name="choose">Chọn</string>
+    <string name="save">Lưu</string>
+    <string name="cms_client_id">Client ID</string>
+    <string name="client_secret">Client Secret</string>
+    <string name="change">Thay đổi</string>
+    <string name="cms_key">CmsKey</string>
+    <string name="display_name">Tên màn hình</string>
+    <string name="un_connect">Chưa kết nối</string>
+    <string name="waiting">Chờ xác thực</string>
+    <string name="connected">Đã kết nối</string>
+    <string name="force_user_perm">Ứng dụng cần cấp quyền đọc ghi file để sử dụng! Vui lòng vào cài đặt để cấp quyền thủ công</string>
+    <string name="go_setting">Cài đặt</string>
+    <string name="input_device_license">Nhập license</string>
+    <string name="device_id">"ID: %s"</string>
+    <string name="license_expired">\"License hết hạn!\"</string>
+    <string name="license_invalid">License không hợp lệ!</string>
+    <string name="hardware_key_invalid">Device ID không hợp lệ!</string>
+    <string name="license_expired_less_than">License sắp hết hạn 30 ngày!</string>
+    <string name="menu_config_update">Cập nhật</string>
+</resources>

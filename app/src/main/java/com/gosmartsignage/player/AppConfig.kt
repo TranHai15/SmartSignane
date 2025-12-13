@@ -1,0 +1,17 @@
+package com.gosmartsignage.player
+
+object AppConfig {
+
+    val key = "<RSAKeyValue>\n" +
+            "\t<Modulus>sVg7qNB/5TpZiuKbuQUup2k64CzIdb92r/Dv1I50PZEq9eQev+Ee1xRNnUmCBzLeU9NAuefK7tkZ7pLHSj3SHtTlZGcl5TWnBybwwSIHJOws3kMdzQ9US2MWTMUJoHXnsJpQW7x3CdyV1T2y90sAzH5Ny8HCtw4NS6dvY1pY/R0YF0fJcpISSaudy28AkttsKx0TC+fRq00JkXFMbFgA5XHjUqGpa38zaZo+njUZfDTeXlyDwiS8Kd+J+9BtAnOvI3orUbAnjZ9l0OjQWt4HQUzu4yAfgotTKxPmiE3tJ/04Z/sQisFKFSJPCJIpA7Epho88mzv/VG4PtMuiiOJYPgaxEmBb1BhcW854D4MspJbyegbusznbRAfsfMyqIE4s4IgKvzA2RflzRhqhrsyweXmh90tDHHYytLfuSC0eh4J3N74bJ2ZawTmZiM6knQZUayKanJUMD4IsyL0mgEs4OXQMHC4reri2zDFXbnKod/AeoStKvM1IVrmFkRh33w6kCMDfM3kdvHKMCPSExI/S9f6hEeSknwuPOWmUR6TiXcrAL9UQ2uRsovr+4+piZnYSWYlioihvdXdQtToZPdLdQk3e8v+j9qOmYl8UEbHSUUIuwpWyxZhtIWQE5Nv/6FJZHwoBQD6y9jEuyJTz1qkkp/tyS35f3vAMcBnSPwPfxm8=</Modulus>\n" +
+            "\t<Exponent>AQAB</Exponent>\n" +
+            "\t<P>wZVSeromeo4Q39OxvRmsxTvcXvbuFHkOEyzHcwjd/M6O4QX8sDaeizEZgig9+YXvmggTwrd6JJtwf6ynhL+eJTtu/592UAzKNObJgVbulsDBEyX7smMtNw+c7KO12b9YWOJjErH9k6+JiBh1ALsQRssrqV28CYfS0zDUoQ9FYRjGfW8K7z7HTB7n82iT2uS6Rfkqr+nScf7JdwBc9R37Zz//rN+KFFfQ5hGKUCAXBDecbFr6LRbxSozebTSmVhq18vyVqxUB/ym7ToPn+5wPLyIffq35oFtfwDOGqXuT6kP+Vxv024k4wwpnsmn5ZLYFr4kRjFMNI12p78xUdt7YDQ==</P>\n" +
+            "\t<Q>6oaMUbojJngQQUpd3yjdBC1FcBtadYbyxykjhZf04PxAd0comWF0z53cK4NwKWqpKnJ9r5fySRlU8jRF9h2lJrcjOIKcs8G/4AupuYm8VI3NhwQwY46jHwL3qOwIt6KQBn8sRWlwKHkSOJQffwE7OVzbNV6BH5V5BU8zlnRoLnWvUd3HI5MMA2S4AYne28VK1guDNMKYvzmoLJ9KDH8bg8ZyT0KUsRNvXu5yTuxY4a9ClxXJP6BS6KOR9UqLdhF9u3f2LD6VCsosdpHSkSlCDls7MEa3J6dJHKnYypT+BZprh8kCAgykEq8jv1/TGSjlBK+Ks/z8voV8aU3PDModaw==</Q>\n" +
+            "\t<DP>u34X05xGNn8woskTphae+qz+xM+fSh7xXesKBkW5U+jwA8xbsIRGTIQys5isZeeuaF6YXQh9+cS/Ujl0SqOY1XDaEiVtXxz0IAbDdk0var2ogxZP0Lg0C9dIYv4w3IRyWixyTqIr+wWSTEl70Uhc/GQ9lp2dyRFPRZNO7euvg9qOLOEHEy+XsgdhGqTYR7MvIySwjo8Gb7iZgnPMlPAEFj2rMdGUmB1xy9ODRhW+lSwTifMXyeIls9H6gIT08gKO5Zh0ka4YL/5IV0R0xIKjRkBjhruUQhceBzcgnzh8y/Is/kuqfZNLccS7KNdxYHTXzusQHvw1hmJqfEJIMJWnZQ==</DP>\n" +
+            "\t<DQ>CgFrgyEZ1s5QgziVAKxRoZf82meQWGtFeFG8/joZbG/WoEAc705FGYZ2mjSlWF8AkJsJ2a/12kCGaz7nrTRek2RE0GhiHxkpAnn857mEm2bhWd1H4zd2piAOSNqpFIyO8HgEf4GcE1329Qr8vQJkcHIRuBksERjjbOKQJN8agsDqleeMU2w2mv51CzvCkkW8h50+H8YdlirzjdPN6PKTTe/teIwyo8tceQRbRBq5QAemI6P+TgSdBOfVlk1z3bmpT5IyoniZCzjM5NIb1a2Y79vcjpa1wa9VYy+r3Bi3La4E4Gom98dqSJHISKXh77Ta8HQ8yqkEb2xqfmOfbcBBuQ==</DQ>\n" +
+            "\t<InverseQ>V2qvsTpOda4KztKfiM5Tw1/Je6H/z6idT5eJEoP3X4lba+HL9V/rLmt3nSFWR4gA1tjKeQ9XH1rTE2PEXfLqtk2BrtVSu5p2DDiGS91oJfCqcDHa8iBxzfS0KXjo4yfO0eROUjAxBarwMgaO20a8p2Y5u9ovfsioWqZ/dPh+52CnvtUXwX7CQszsyPp9XFHSHcLiMJ6azxJ6A7Y2YsEwy1jUTbOIbs689R5qC5ImBsXi1Fz3e2HKdSWGDAsk5OkbsZbJ0Tk5bIP4UtZw1Fxps5ayCX1t5YmwalpTs1MrRObAItDdZQ7oafz9QWXzu9SnQUdAT7DLIum3G+zv3C4OFA==</InverseQ>\n" +
+            "\t<D>GGe5h2ZGAMrSXBQKSmBwXAErD9g/L+u3eXKRNpxHWoT54gPQyCbCopDnNhrRu4w1tK3GOFncf0O+LKrjT7qz301R/MqwbYYVeceolb4ejedjLKUU2qLePqT2An49GxQOsdV9SIU7kSOw35Bm6rQrec4fMPKgXqZJkHHhbiKWoM0vrbMnLE6gw1BMM0ePzyXwu/rQzlsfwKX7Mpo3t6iMBbHyDsLeOJkKf2EGy/59BtmUXmz3LtufpK2KuhjOij9W80K9PQ0eVwAqt/X0slngAA2xHu137fRJb4yvYBjv5t2935quhex1SvTr5mniyLYeg6d+N33+tGTptr+Cmw7MW2Xl0XFsXuLu/r0wvPrPQv1VBiBjLgVhtFwiM+hM7Wy7+icqkvLTLh55zfLoubeihwRhqxjmPtaJqh4RpBES0pXOvvlHCUCfO3lzoDsJBJjRFNkWjCIEVSbhu5qqcEzS4Fk/4oi/hbdTGU8am/VbqKkxyRMkVblxuO9gM8bX+WBxR3BaF3BHSF/rU4kUNDz2buE96gm645E2TwtVZQPYT+664L7pP6yOpBcX60ben23rUH2oBuGoxpLcU/ei+ekJKvzSMjxbLy93XyWGWay+HhSx60gBkYYK7jzp5JMkiIFIkgT1lr2NY8TGcgbpoqOeLHQ699Gfxnn1QZ01WNzV7lU=</D>\n" +
+            "</RSAKeyValue>"
+
+
+}
