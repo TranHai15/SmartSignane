@@ -73,7 +73,7 @@ class PlaybackSchedule private constructor(
             Log.d(TAG, "[create] Playlist size: $playlistSize")
             
             // Update next/previous index cho tất cả items với playlistSize thực tế
-            val updatedItems = playbackItems.mapIndexed { index, item ->
+            val updatedItems = playbackItems.mapIndexed { _, item ->
                 // Tạo lại item với indexes đúng (vì properties là val, cần tạo lại)
                 // Tạm thời giữ nguyên, sẽ fix bằng cách tính lại trong getNextMedia/getPreviousMedia
                 item

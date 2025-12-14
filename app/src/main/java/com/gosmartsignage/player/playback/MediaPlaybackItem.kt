@@ -239,9 +239,11 @@ class MediaPlaybackItem private constructor(
     /**
      * Update next/previous index khi playlist size thay đổi
      */
+    @Suppress("UNUSED_PARAMETER")
     fun updateIndexes(playlistSize: Int) {
         // Note: Properties là val, cần tạo lại object hoặc dùng var
         // Tạm thời giữ nguyên, sẽ tính lại trong PlaybackSchedule
+        // playlistSize will be used when implementing index updates
     }
     
     // Utility methods
