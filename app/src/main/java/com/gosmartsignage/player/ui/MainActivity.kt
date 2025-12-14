@@ -50,6 +50,7 @@ import com.gosmartsignage.player.work.event.MessageSyncDataEvent
 import com.gosmartsignage.player.work.event.StartSyncDataEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -445,6 +446,7 @@ class MainActivity : BaseActivity() {
 //        playTimer?.cancel()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun initSyncDataWork() {
         syncDataTimer.cancel()
         syncDataTimer = Timer() // Tạo một Timer mới sau khi hủy Timer cũ
@@ -528,7 +530,7 @@ class MainActivity : BaseActivity() {
         val builder = AlertDialog.Builder(this)
         builder.setMessage(R.string.force_user_perm).setPositiveButton(
             R.string.go_setting
-        ) { dialog, id ->
+        ) { _, _ ->
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             val uri = Uri.fromParts("package", packageName, null)
             intent.data = uri
@@ -536,7 +538,7 @@ class MainActivity : BaseActivity() {
             isGoSetting = true
         }.setNegativeButton(
             R.string.cancel
-        ) { dialog, id ->
+        ) { _, _ ->
             // User cancelled the dialog
             onCancel.invoke()
         }
@@ -634,7 +636,6 @@ class MainActivity : BaseActivity() {
                                     Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
                                 )
                                 systemConfigDialog?.setLogoPath(uri.toString())
-                                1
                             }
                         }
                     }

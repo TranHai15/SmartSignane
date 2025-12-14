@@ -93,7 +93,8 @@ object MediaPreloadManager {
     /**
      * Preload PDF - Cache trang đầu
      */
-    private suspend fun preloadPdf(context: Context, media: Media): Boolean {
+    private suspend fun preloadPdf(_context: Context, media: Media): Boolean {
+        // context parameter kept for future use
         return try {
             val url = media.urlFile ?: ""
             if (url.isBlank()) {
@@ -118,7 +119,8 @@ object MediaPreloadManager {
     /**
      * Preload PPTX (tạm thời return false - chưa implement)
      */
-    private suspend fun preloadPptx(context: Context, media: Media): Boolean {
+    private suspend fun preloadPptx(_context: Context, media: Media): Boolean {
+        // context parameter kept for future use
         // TODO: Implement khi có Apryse SDK
         Log.w(TAG, "PPTX preload not implemented yet: ${media.urlFile}")
         return false

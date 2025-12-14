@@ -36,7 +36,7 @@ class VideoRenderer(private val context: android.content.Context) : MediaRendere
         // Tạo ExoPlayerManager mới
         Log.d(TAG, "[render] Creating ExoPlayerManager...")
         exoPlayerManager = ExoPlayerManager(context)
-        val player = exoPlayerManager!!.createPlayer()
+        exoPlayerManager!!.createPlayer()
         
         // Tạo PlayerView
         Log.d(TAG, "[render] Creating PlayerView...")
