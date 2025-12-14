@@ -8,6 +8,8 @@ package com.gosmartsignage.player.ui
 
 import android.animation.LayoutTransition
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Point
 import android.media.MediaPlayer
 import android.media.MediaPlayer.OnCompletionListener
 import android.media.MediaPlayer.OnInfoListener
@@ -15,7 +17,9 @@ import android.media.MediaPlayer.OnPreparedListener
 import android.net.Uri
 import android.util.AttributeSet
 import android.util.Log
+import android.view.Display
 import android.view.LayoutInflater
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -57,10 +61,14 @@ class MyVideoView @JvmOverloads constructor(
     init {
         LayoutInflater.from(context).inflate(R.layout.layout_video_view, this, true)
 
-        vvVideo.setOnPreparedListener {
+        vvVideo.setOnPreparedListener { mediaPlayer ->
 //            ivVideoThumb.visibility = View.GONE
             Log.e("TAG", "setOnPreparedListener: ")
-            onPreparedListener?.onPrepared(it)
+            
+            // Tính toán kích thước video để fit vào màn hình nhưng giữ tỷ lệ
+            adjustVideoSize(mediaPlayer)
+            
+            onPreparedListener?.onPrepared(mediaPlayer)
         }
 
         vvVideo.setOnInfoListener(object : OnInfoListener{
@@ -201,6 +209,71 @@ class MyVideoView @JvmOverloads constructor(
         val currentPosition = vvVideo.currentPosition
         vvVideo.seekTo(currentPosition)
         vvVideo.start()
+    }
+
+    /**
+     * Tính toán và điều chỉnh kích thước video để fit vào màn hình nhưng giữ tỷ lệ
+     * Video sẽ luôn ở giữa màn hình với khoảng trắng xung quanh nếu cần
+     */
+    private fun adjustVideoSize(mediaPlayer: MediaPlayer) {
+        try {
+            // Lấy kích thước video
+            val videoWidth = mediaPlayer.videoWidth
+            val videoHeight = mediaPlayer.videoHeight
+            
+            if (videoWidth <= 0 || videoHeight <= 0) {
+                Log.e("TAG", "Invalid video size: ${videoWidth}x${videoHeight}")
+                return
+            }
+            
+            // Lấy kích thước màn hình
+            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val display: Display = windowManager.defaultDisplay
+            val screenSize = Point()
+            display.getSize(screenSize)
+            val screenWidth = screenSize.x
+            val screenHeight = screenSize.y
+            
+            // Kiểm tra orientation
+            val orientation = context.resources.configuration.orientation
+            val isPortrait = orientation == Configuration.ORIENTATION_PORTRAIT
+            
+            Log.d("TAG", "Video size: ${videoWidth}x${videoHeight}")
+            Log.d("TAG", "Screen size: ${screenWidth}x${screenHeight}, Orientation: ${if (isPortrait) "PORTRAIT" else "LANDSCAPE"}")
+            
+            // Tính toán tỷ lệ video
+            val videoAspectRatio = videoWidth.toFloat() / videoHeight.toFloat()
+            
+            // Tính toán kích thước hiển thị để fit vào màn hình nhưng giữ tỷ lệ
+            val displayWidth: Int
+            val displayHeight: Int
+            
+            val screenAspectRatio = screenWidth.toFloat() / screenHeight.toFloat()
+            
+            if (videoAspectRatio > screenAspectRatio) {
+                // Video rộng hơn màn hình -> fit theo width
+                displayWidth = screenWidth
+                displayHeight = (screenWidth / videoAspectRatio).toInt()
+            } else {
+                // Video cao hơn màn hình -> fit theo height
+                displayHeight = screenHeight
+                displayWidth = (screenHeight * videoAspectRatio).toInt()
+            }
+            
+            Log.d("TAG", "Calculated display size: ${displayWidth}x${displayHeight}")
+            
+            // Cập nhật layoutParams của VideoView
+            val layoutParams = vvVideo.layoutParams as FrameLayout.LayoutParams
+            layoutParams.width = displayWidth
+            layoutParams.height = displayHeight
+            layoutParams.gravity = android.view.Gravity.CENTER
+            vvVideo.layoutParams = layoutParams
+            
+            Log.d("TAG", "VideoView size adjusted to: ${displayWidth}x${displayHeight}")
+            
+        } catch (e: Exception) {
+            Log.e("TAG", "Error adjusting video size: ${e.message}", e)
+        }
     }
 
     interface IOnPlayerStateChange{
