@@ -1,17 +1,18 @@
 package com.gosmartsignage.player.media
 
+import android.net.Uri
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
+import com.bumptech.glide.Glide
 import com.gosmartsignage.player.data.model.Media
-import com.gosmartsignage.player.imageloader.ImageLoaderFactory
 import com.gosmartsignage.player.utils.FileUtils.getUrlFromFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Image Renderer - Render image bằng Coil
+ * Image Renderer - Render image bằng Glide (giống code cũ)
  */
 class ImageRenderer : MediaRenderer {
 
@@ -51,18 +52,15 @@ class ImageRenderer : MediaRenderer {
         currentImageView = imageView
         Log.d(TAG, "[render] Container child count AFTER addView: ${container.childCount}")
         
-        // Load image
-        val filePath = getUrlFromFile(container.context, media.urlFile ?: "")
-        if (filePath.isNotBlank()) {
-            Log.d(TAG, "[render] Loading image from: $filePath")
-            // Dùng String URL thay vì Uri
-            ImageLoaderFactory.coil().loadImage(
-                container,
-                filePath,  // String URL
-                imageView,
-                null,
-                false
-            )
+        // Load image bằng Glide (giống code cũ)
+        val mediaFile = getUrlFromFile(container.context, media.urlFile ?: "")
+        if (mediaFile.isNotBlank()) {
+            Log.d(TAG, "[render] Loading image from: $mediaFile")
+            // Dùng Glide như code cũ: Glide.with(context).load(Uri.parse(mediaFile)).centerInside().into(imageView)
+            Glide.with(container.context)
+                .load(Uri.parse(mediaFile))
+                .centerInside()  // ✅ Fit màn hình, giữ tỷ lệ, không cắt (giống code cũ)
+                .into(imageView)
             Log.d(TAG, "[render] Image load request sent")
             Log.d(TAG, "========== IMAGE RENDER COMPLETE ==========")
         } else {
@@ -75,18 +73,17 @@ class ImageRenderer : MediaRenderer {
         return withContext(Dispatchers.IO) {
             try {
                 val context = com.gosmartsignage.player.MainApplication.getApplicationContext()
-                val filePath = getUrlFromFile(context, media.urlFile ?: "")
+                val mediaFile = getUrlFromFile(context, media.urlFile ?: "")
                 
-                if (filePath.isBlank()) {
+                if (mediaFile.isBlank()) {
                     Log.e(TAG, "File path is blank for preload: ${media.urlFile}")
                     return@withContext false
                 }
                 
-                // Preload bằng Coil
-                val coilLoader = ImageLoaderFactory.coil()
-                if (coilLoader is com.gosmartsignage.player.imageloader.CoilImageLoader) {
-                    coilLoader.preloadImage(filePath)
-                }
+                // Preload bằng Glide (giống code cũ)
+                Glide.with(context)
+                    .load(Uri.parse(mediaFile))
+                    .preload()
                 
                 Log.d(TAG, "Image preloaded: ${media.urlFile}")
                 true

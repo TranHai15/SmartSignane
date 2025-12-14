@@ -33,18 +33,31 @@ object PlaybackScheduleCalculator {
             Log.d(TAG, "[createFromMediaList] Schedule: ${schedule?.lichPhatID} - ${schedule?.tenLichPhat}")
             Log.d(TAG, "[createFromMediaList] Preload before end: ${preloadBeforeEndMs}ms")
             
-            // 1. Tính tổng duration trước
+            // ✅ FIXED: Filter duplicate media (theo MediaID) để tránh video bị lặp lại
+            val uniqueMediaList = mediaList.distinctBy { it.mediaID }
+            if (uniqueMediaList.size < mediaList.size) {
+                val duplicateCount = mediaList.size - uniqueMediaList.size
+                Log.w(TAG, "[createFromMediaList] Filtered $duplicateCount duplicate media items (by MediaID)")
+                Log.w(TAG, "[createFromMediaList] Original size: ${mediaList.size}, Unique size: ${uniqueMediaList.size}")
+                // Log duplicate MediaIDs để debug
+                val duplicateMediaIds = mediaList.groupBy { it.mediaID }
+                    .filter { it.value.size > 1 }
+                    .keys
+                Log.w(TAG, "[createFromMediaList] Duplicate MediaIDs: $duplicateMediaIds")
+            }
+            
+            // 1. Tính tổng duration từ unique media list
             Log.d(TAG, "[createFromMediaList] Step 1: Calculating total duration...")
-            val totalDurationMs = calculateTotalDuration(mediaList)
+            val totalDurationMs = calculateTotalDuration(uniqueMediaList)
             Log.d(TAG, "[createFromMediaList] Step 1: Total duration calculated: ${totalDurationMs}ms (${PlaybackScheduleUtils.formatDurationMs(totalDurationMs)})")
             
-            // 2. Tạo MediaPlaybackItem cho mỗi media
-            Log.d(TAG, "[createFromMediaList] Step 2: Creating MediaPlaybackItem for each media...")
+            // 2. Tạo MediaPlaybackItem cho mỗi unique media
+            Log.d(TAG, "[createFromMediaList] Step 2: Creating MediaPlaybackItem for each unique media...")
             val playbackItems = mutableListOf<MediaPlaybackItem>()
             var cumulativeDurationMs = 0L
             
-            for (i in mediaList.indices) {
-                val media = mediaList[i]
+            for (i in uniqueMediaList.indices) {
+                val media = uniqueMediaList[i]
                 Log.d(TAG, "[createFromMediaList] Step 2.${i + 1}: Processing media[$i]: MediaID=${media.mediaID}, Name=${media.tenFile}")
                 val item = MediaPlaybackItem.create(
                     media = media,
@@ -69,7 +82,7 @@ object PlaybackScheduleCalculator {
             Log.d(TAG, "[createFromMediaList] Step 4: Creating PlaybackSchedule object...")
             val playbackSchedule = PlaybackSchedule.create(
                 playbackItems = playbackItems,
-                originalMediaList = mediaList,
+                originalMediaList = uniqueMediaList, // ✅ FIXED: Dùng uniqueMediaList thay vì mediaList
                 schedule = schedule,
                 totalDurationMs = totalDurationMs,
                 preloadBeforeEndMs = preloadBeforeEndMs

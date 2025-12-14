@@ -100,7 +100,20 @@ class InfiniteLoopController(
             return
         }
 
-        this.playlist = playlist
+        // ✅ FIXED: Filter duplicate media (theo MediaID) để tránh video bị lặp lại
+        val uniquePlaylist = playlist.distinctBy { it.mediaID }
+        if (uniquePlaylist.size < playlist.size) {
+            val duplicateCount = playlist.size - uniquePlaylist.size
+            Log.w(TAG, "[startPlaylist] Filtered $duplicateCount duplicate media items (by MediaID)")
+            Log.w(TAG, "[startPlaylist] Original size: ${playlist.size}, Unique size: ${uniquePlaylist.size}")
+            // Log duplicate MediaIDs để debug
+            val duplicateMediaIds = playlist.groupBy { it.mediaID }
+                .filter { it.value.size > 1 }
+                .keys
+            Log.w(TAG, "[startPlaylist] Duplicate MediaIDs: $duplicateMediaIds")
+        }
+
+        this.playlist = uniquePlaylist // ✅ FIXED: Dùng uniquePlaylist
         this.playbackSchedule = null // Clear PlaybackSchedule khi dùng backward compatibility
         // FIXED: Dùng runBlocking để gọi suspend function từ non-suspend context
         runBlocking {
@@ -115,7 +128,7 @@ class InfiniteLoopController(
             playLoop()
         }
 
-        Log.d(TAG, "Playlist started with ${playlist.size} items")
+        Log.d(TAG, "Playlist started with ${uniquePlaylist.size} items (${playlist.size} original)")
     }
 
     /**
@@ -176,6 +189,8 @@ class InfiniteLoopController(
 
                 // 2. Tính toán timing để preload và đợi hết duration
                 val currentIdx = getCurrentIndexSafe()
+                val currentMedia = playlist[currentIdx]
+                val isVideo = MediaRendererFactory.getMediaType(currentMedia) == MediaRendererFactory.MediaType.VIDEO
                 
                 // NEW: Dùng PlaybackSchedule nếu có, nếu không dùng cách cũ
                 // FIXED: Lưu playbackSchedule vào local val để tránh smart cast error
@@ -184,38 +199,86 @@ class InfiniteLoopController(
                 val duration = if (currentItem != null) {
                     currentItem.durationMs
                 } else {
-                    maxOf(getDuration(playlist[currentIdx]), 1000L)
+                    maxOf(getDuration(currentMedia), 1000L)
                 }
-                Log.d(TAG, "[playLoop] Step 2: Media duration: ${duration}ms ${if (currentItem != null) "(from PlaybackSchedule)" else "(calculated)"}")
+                Log.d(TAG, "[playLoop] Step 2: Media duration: ${duration}ms ${if (currentItem != null) "(from PlaybackSchedule)" else "(calculated)"}, isVideo=$isVideo")
                 
-                // Preload khi còn PRELOAD_BEFORE_END_MS trước khi hết
-                val preloadTime = if (currentItem != null) {
-                    currentItem.preloadDelayMs
-                } else {
-                    duration - PRELOAD_BEFORE_END_MS
-                }
-                if (preloadTime > 0 && coroutineContext.isActive) {
-                    Log.d(TAG, "[playLoop] Step 2: Waiting ${preloadTime}ms before preload (when ${PRELOAD_BEFORE_END_MS}ms remaining)...")
-                    delay(preloadTime)
+                // ✅ FIXED: Nếu là video, đợi completion event thay vì delay duration
+                if (isVideo) {
+                    Log.d(TAG, "[playLoop] Step 2: Video detected, waiting for completion event...")
                     
-                    if (coroutineContext.isActive) {
-                        Log.d(TAG, "[playLoop] Step 2: Preloading next media (download/cache only, no render)...")
-                        preloadNextMedia()
-                        Log.d(TAG, "[playLoop] Step 2: Preload completed")
-                        
-                        // Đợi phần còn lại
-                        Log.d(TAG, "[playLoop] Step 2: Waiting remaining ${PRELOAD_BEFORE_END_MS}ms...")
-                        delay(PRELOAD_BEFORE_END_MS)
-                    } else {
-                        Log.w(TAG, "[playLoop] Step 2: Coroutine cancelled, skipping preload")
-                        delay(PRELOAD_BEFORE_END_MS)
+                    // ✅ BEST: Set completion deferred TRƯỚC KHI start video (đảm bảo không bị miss)
+                    val renderer = currentRenderer
+                    val videoCompletionDeferred = CompletableDeferred<Unit>()
+                    if (renderer is com.gosmartsignage.player.media.VideoRenderer) {
+                        // ✅ Set deferred TRƯỚC KHI start video (video đã được start trong playCurrentMedia())
+                        // Nhưng deferred sẽ được set ngay để đảm bảo không bị miss completion event
+                        renderer.setVideoCompletionDeferred(videoCompletionDeferred)
+                        Log.d(TAG, "[playLoop] Step 2: Video completion deferred set")
                     }
+                    
+                    // Preload khi còn PRELOAD_BEFORE_END_MS trước khi hết
+                    val preloadTime = if (currentItem != null) {
+                        currentItem.preloadDelayMs
+                    } else {
+                        maxOf(duration - PRELOAD_BEFORE_END_MS, 0L)
+                    }
+                    
+                    if (preloadTime > 0 && coroutineContext.isActive) {
+                        Log.d(TAG, "[playLoop] Step 2: Waiting ${preloadTime}ms before preload...")
+                        delay(preloadTime)
+                        
+                        if (coroutineContext.isActive) {
+                            Log.d(TAG, "[playLoop] Step 2: Preloading next media...")
+                            preloadNextMedia()
+                            Log.d(TAG, "[playLoop] Step 2: Preload completed")
+                        }
+                    }
+                    
+                    // Đợi video completion HOẶC timeout (duration) - lấy cái nào đến trước
+                    val timeoutJob = scope.launch {
+                        delay(duration)
+                        if (!videoCompletionDeferred.isCompleted) {
+                            Log.w(TAG, "[playLoop] Step 2: Video completion timeout (${duration}ms), forcing transition")
+                            videoCompletionDeferred.complete(Unit)
+                        }
+                    }
+                    
+                    // Đợi video completion
+                    videoCompletionDeferred.await()
+                    timeoutJob.cancel()
+                    Log.d(TAG, "[playLoop] Step 2: Video completed (or timeout)")
                 } else {
-                    // Nếu duration quá ngắn, không preload
-                    Log.d(TAG, "[playLoop] Step 2: Duration too short (${duration}ms), skipping preload, waiting full duration...")
-                    delay(duration)
+                    // Image/PDF: Đợi hết duration như cũ
+                    val preloadTime = if (currentItem != null) {
+                        currentItem.preloadDelayMs
+                    } else {
+                        maxOf(duration - PRELOAD_BEFORE_END_MS, 0L)
+                    }
+                    
+                    if (preloadTime > 0 && coroutineContext.isActive) {
+                        Log.d(TAG, "[playLoop] Step 2: Waiting ${preloadTime}ms before preload (when ${PRELOAD_BEFORE_END_MS}ms remaining)...")
+                        delay(preloadTime)
+                        
+                        if (coroutineContext.isActive) {
+                            Log.d(TAG, "[playLoop] Step 2: Preloading next media (download/cache only, no render)...")
+                            preloadNextMedia()
+                            Log.d(TAG, "[playLoop] Step 2: Preload completed")
+                            
+                            // Đợi phần còn lại
+                            Log.d(TAG, "[playLoop] Step 2: Waiting remaining ${PRELOAD_BEFORE_END_MS}ms...")
+                            delay(PRELOAD_BEFORE_END_MS)
+                        } else {
+                            Log.w(TAG, "[playLoop] Step 2: Coroutine cancelled, skipping preload")
+                            delay(PRELOAD_BEFORE_END_MS)
+                        }
+                    } else {
+                        // Nếu duration quá ngắn, không preload
+                        Log.d(TAG, "[playLoop] Step 2: Duration too short (${duration}ms), skipping preload, waiting full duration...")
+                        delay(duration)
+                    }
+                    Log.d(TAG, "[playLoop] Step 2: Duration completed")
                 }
-                Log.d(TAG, "[playLoop] Step 2: Duration completed")
 
                 // 3. Fade out current media
                 if (coroutineContext.isActive) {
@@ -358,6 +421,15 @@ class InfiniteLoopController(
                         currentRenderer?.render(currentContainer, media)
                         Log.d(TAG, "[playCurrentMedia] Render attempt: Container child count AFTER: ${currentContainer.childCount}")
                         Log.d(TAG, "[playCurrentMedia] Render attempt: Container visibility: ${currentContainer.visibility}")
+                        
+                        // FIXED: Start video sau khi render (giống code cũ: onBind() chỉ setVideoURI, start() được gọi riêng)
+                        // Với video, cần gọi resume() để start (resume() sẽ start nếu chưa playing)
+                        // FIXED: Lưu vào biến local để tránh smart cast error
+                        val renderer = currentRenderer
+                        if (renderer is com.gosmartsignage.player.media.VideoRenderer) {
+                            Log.d(TAG, "[playCurrentMedia] Render attempt: Starting video (calling resume)...")
+                            renderer.resume() // resume() sẽ start video nếu chưa playing
+                        }
                         
                         Log.d(TAG, "[playCurrentMedia] Render attempt: SUCCESS")
                         true

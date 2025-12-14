@@ -1,7 +1,9 @@
 package com.gosmartsignage.player.media
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
+import com.bumptech.glide.Glide
 import com.gosmartsignage.player.data.model.Media
 import com.gosmartsignage.player.media.MediaRendererFactory.MediaType
 import kotlinx.coroutines.Dispatchers
@@ -37,28 +39,27 @@ object MediaPreloadManager {
     }
 
     /**
-     * Preload image bằng Coil
+     * Preload image bằng Glide (giống code cũ)
      */
     private suspend fun preloadImage(context: Context, media: Media): Boolean {
         return try {
-            val filePath = com.gosmartsignage.player.utils.FileUtils.getUrlFromFile(
+            val mediaFile = com.gosmartsignage.player.utils.FileUtils.getUrlFromFile(
                 context, 
                 media.urlFile ?: ""
             )
             
-            if (filePath.isBlank()) {
+            if (mediaFile.isBlank()) {
                 Log.e(TAG, "File path is blank for image preload")
                 return false
             }
             
-            val imageLoader = com.gosmartsignage.player.imageloader.ImageLoaderFactory.coil()
-            if (imageLoader is com.gosmartsignage.player.imageloader.CoilImageLoader) {
-                imageLoader.preloadImage(filePath)
-                Log.d(TAG, "Image preloaded: ${media.urlFile}")
-                true
-            } else {
-                false
-            }
+            // Preload bằng Glide (giống ImageRenderer.preload())
+            Glide.with(context)
+                .load(Uri.parse(mediaFile))
+                .preload()
+            
+            Log.d(TAG, "Image preloaded: ${media.urlFile}")
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Error preloading image: ${e.message}", e)
             false
@@ -66,23 +67,23 @@ object MediaPreloadManager {
     }
 
     /**
-     * Preload video bằng ExoPlayer
+     * Preload video (code cũ không có preload riêng, chỉ download file)
      */
     private suspend fun preloadVideo(context: Context, media: Media): Boolean {
         return try {
-            val filePath = com.gosmartsignage.player.utils.FileUtils.getUrlFromFile(
+            val mediaFile = com.gosmartsignage.player.utils.FileUtils.getUrlFromFile(
                 context,
                 media.urlFile ?: ""
             )
             
-            if (filePath.isBlank()) {
+            if (mediaFile.isBlank()) {
                 Log.e(TAG, "File path is blank for video preload")
                 return false
             }
             
-            val manager = ExoPlayerManager(context)
-            manager.preloadVideo(filePath)
-            Log.d(TAG, "Video preloaded: ${media.urlFile}")
+            // Code cũ không có preload riêng cho video, chỉ download file
+            // File đã được download trước đó, nên chỉ cần return true
+            Log.d(TAG, "Video preloaded (file already downloaded): ${media.urlFile}")
             true
         } catch (e: Exception) {
             Log.e(TAG, "Error preloading video: ${e.message}", e)
