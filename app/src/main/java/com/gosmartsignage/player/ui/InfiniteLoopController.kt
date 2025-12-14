@@ -39,6 +39,7 @@ class InfiniteLoopController(
     private val indexMutex = Mutex()
     private var currentIndex = 0
     private var playlist: List<Media> = emptyList()
+    private var playbackSchedule: com.gosmartsignage.player.playback.PlaybackSchedule? = null
     private var currentRenderer: MediaRenderer? = null
     private var nextRenderer: MediaRenderer? = null
     private var loopJob: Job? = null
@@ -68,7 +69,30 @@ class InfiniteLoopController(
     }
 
     /**
-     * Bắt đầu playlist
+     * Bắt đầu PlaybackSchedule (NEW)
+     */
+    fun startPlaybackSchedule(playbackSchedule: com.gosmartsignage.player.playback.PlaybackSchedule) {
+        this.playbackSchedule = playbackSchedule
+        this.playlist = playbackSchedule.playbackItems.map { it.originalMedia }
+        
+        // Reset index
+        runBlocking {
+            setCurrentIndexSafe(0)
+        }
+        
+        // Cancel job cũ nếu có
+        loopJob?.cancel()
+        
+        // Bắt đầu loop
+        loopJob = scope.launch {
+            playLoop()
+        }
+        
+        Log.d(TAG, "PlaybackSchedule started: ${playbackSchedule.totalDurationFormatted}, ${playbackSchedule.totalMediaCount} items")
+    }
+    
+    /**
+     * Bắt đầu playlist (backward compatibility)
      */
     fun startPlaylist(playlist: List<Media>) {
         if (playlist.isEmpty()) {
@@ -77,6 +101,7 @@ class InfiniteLoopController(
         }
 
         this.playlist = playlist
+        this.playbackSchedule = null // Clear PlaybackSchedule khi dùng backward compatibility
         // FIXED: Dùng runBlocking để gọi suspend function từ non-suspend context
         runBlocking {
             setCurrentIndexSafe(0)
@@ -151,11 +176,24 @@ class InfiniteLoopController(
 
                 // 2. Tính toán timing để preload và đợi hết duration
                 val currentIdx = getCurrentIndexSafe()
-                val duration = maxOf(getDuration(playlist[currentIdx]), 1000L)
-                Log.d(TAG, "[playLoop] Step 2: Media duration: ${duration}ms")
+                
+                // NEW: Dùng PlaybackSchedule nếu có, nếu không dùng cách cũ
+                // FIXED: Lưu playbackSchedule vào local val để tránh smart cast error
+                val schedule = playbackSchedule
+                val currentItem = schedule?.getMediaByIndex(currentIdx)
+                val duration = if (currentItem != null) {
+                    currentItem.durationMs
+                } else {
+                    maxOf(getDuration(playlist[currentIdx]), 1000L)
+                }
+                Log.d(TAG, "[playLoop] Step 2: Media duration: ${duration}ms ${if (currentItem != null) "(from PlaybackSchedule)" else "(calculated)"}")
                 
                 // Preload khi còn PRELOAD_BEFORE_END_MS trước khi hết
-                val preloadTime = duration - PRELOAD_BEFORE_END_MS
+                val preloadTime = if (currentItem != null) {
+                    currentItem.preloadDelayMs
+                } else {
+                    duration - PRELOAD_BEFORE_END_MS
+                }
                 if (preloadTime > 0 && coroutineContext.isActive) {
                     Log.d(TAG, "[playLoop] Step 2: Waiting ${preloadTime}ms before preload (when ${PRELOAD_BEFORE_END_MS}ms remaining)...")
                     delay(preloadTime)
@@ -198,9 +236,21 @@ class InfiniteLoopController(
                 Log.d(TAG, "[playLoop] Step 5: Old renderer released")
                 
                 // 6. Render next media vào currentContainer và fade in
+                // FIXED: Lưu nextIndex để dùng lại ở Step 7 (tránh gọi getNextIndex() 2 lần)
+                val oldIndex = getCurrentIndexSafe()
+                // NEW: Dùng PlaybackSchedule nếu có
+                // FIXED: Lưu playbackSchedule vào local val để tránh smart cast error
+                val scheduleForNext = playbackSchedule
+                val nextIndex = if (scheduleForNext != null) {
+                    val nextItem = scheduleForNext.getNextMedia(oldIndex)
+                    nextItem?.index ?: getNextIndex()
+                } else {
+                    getNextIndex()
+                }
+                Log.d(TAG, "[playLoop] Step 6: Next index calculated: $nextIndex (from current index: $oldIndex) ${if (scheduleForNext != null) "(from PlaybackSchedule)" else ""}")
+                
                 if (coroutineContext.isActive) {
                     Log.d(TAG, "[playLoop] Step 6: Rendering next media to currentContainer...")
-                    val nextIndex = getNextIndex()
                     val nextMedia = playlist[nextIndex]
                     renderNextMediaToCurrent(nextMedia)
                     Log.d(TAG, "[playLoop] Step 6: Next media rendered")
@@ -214,12 +264,16 @@ class InfiniteLoopController(
 
                 // 7. Update index (SAU khi render PDF mới)
                 // FIXED: Update index để loop iteration tiếp theo sẽ play PDF tiếp theo
-                val oldIndex = getCurrentIndexSafe()
-                val nextIndex = getNextIndex()
+                // Sử dụng nextIndex đã tính ở Step 6 (tránh gọi getNextIndex() lại)
                 Log.d(TAG, "[playLoop] Step 7: Updating index from $oldIndex to $nextIndex...")
                 setCurrentIndexSafe(nextIndex)
                 val newIndex = getCurrentIndexSafe()
                 Log.d(TAG, "[playLoop] Step 7: Index updated from $oldIndex to $newIndex")
+                
+                // NEW: Update progress trong PlaybackSchedule
+                // FIXED: Lưu playbackSchedule vào local val để tránh smart cast error
+                val scheduleForProgress = playbackSchedule
+                scheduleForProgress?.updateProgress(newIndex)
                 
                 Log.d(TAG, "========== LOOP ITERATION END ==========")
 
@@ -254,19 +308,35 @@ class InfiniteLoopController(
 
             // Validate media trước
             Log.d(TAG, "[playCurrentMedia] Validating media...")
-            val validation = MediaValidator.validateMedia(context, media)
-            if (!validation.isValid) {
-                Log.e(TAG, "[playCurrentMedia] ERROR: Media validation failed: ${validation.error}")
-                MediaErrorHandler.handleFileNotFound(media)
-                listener?.onMediaError(media, Exception(validation.error))
+            
+            // FIXED: Validate media type trước (để skip PPTX và các loại không hỗ trợ)
+            val typeValidation = MediaValidator.validateMediaType(media)
+            if (!typeValidation.isValid) {
+                Log.e(TAG, "[playCurrentMedia] ERROR: Media type validation failed: ${typeValidation.error}")
+                Log.e(TAG, "[playCurrentMedia] Skipping unsupported media type: ${MediaRendererFactory.getMediaType(media)}")
                 // Skip media này và chuyển sang media tiếp theo
                 val oldIndex = getCurrentIndexSafe()
                 setCurrentIndexSafe(getNextIndex())
                 val newIndex = getCurrentIndexSafe()
-                Log.w(TAG, "[playCurrentMedia] Skipping media, index changed from $oldIndex to $newIndex")
+                Log.w(TAG, "[playCurrentMedia] Skipping media (unsupported type), index changed from $oldIndex to $newIndex")
                 return@withContext false
             }
-            Log.d(TAG, "[playCurrentMedia] Media validation passed")
+            Log.d(TAG, "[playCurrentMedia] Media type validation passed")
+            
+            // Validate file tồn tại
+            val fileValidation = MediaValidator.validateMedia(context, media)
+            if (!fileValidation.isValid) {
+                Log.e(TAG, "[playCurrentMedia] ERROR: Media file validation failed: ${fileValidation.error}")
+                MediaErrorHandler.handleFileNotFound(media)
+                listener?.onMediaError(media, Exception(fileValidation.error))
+                // Skip media này và chuyển sang media tiếp theo
+                val oldIndex = getCurrentIndexSafe()
+                setCurrentIndexSafe(getNextIndex())
+                val newIndex = getCurrentIndexSafe()
+                Log.w(TAG, "[playCurrentMedia] Skipping media (file not found), index changed from $oldIndex to $newIndex")
+                return@withContext false
+            }
+            Log.d(TAG, "[playCurrentMedia] Media file validation passed")
 
             // Retry render với MediaRetryManager
             Log.d(TAG, "[playCurrentMedia] Starting render with retry...")

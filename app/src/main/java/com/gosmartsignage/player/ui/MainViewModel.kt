@@ -35,6 +35,9 @@ class MainViewModel : ViewModel() {
 //    val mediaLiveData: MutableLiveData<MediaInfo> = MutableLiveData()
 
     val mediaListLiveData: MutableLiveData<List<Media>> = MutableLiveData()
+    
+    // NEW: PlaybackSchedule LiveData
+    val playbackScheduleLiveData: MutableLiveData<com.gosmartsignage.player.playback.PlaybackSchedule?> = MutableLiveData()
 
 //    private var scheduleIndex: Int = -1
 
@@ -154,7 +157,7 @@ class MainViewModel : ViewModel() {
     }
 
     fun endSyncData(isNewSchedule: Boolean) {
-
+        Log.e("TAG", "[endSyncData] Called with isNewSchedule=$isNewSchedule")
 //        if (isNewSchedule) {
 //            this.newSchedule.postValue(null)
 //        }
@@ -165,7 +168,9 @@ class MainViewModel : ViewModel() {
 
     fun getPlaySchedule(isNewSchedule: Boolean) {
         mainScope.launch {
+            Log.e("TAG", "[getPlaySchedule] Called with isNewSchedule=$isNewSchedule, playScheduleInfoList.size=${playScheduleInfoList.size}")
             if (playScheduleInfoList.isNotEmpty() && !isNewSchedule) {
+                Log.d("TAG", "[getPlaySchedule] Early return: playScheduleInfoList is not empty and !isNewSchedule")
                 return@launch
             }
 
@@ -177,22 +182,76 @@ class MainViewModel : ViewModel() {
 
             Log.e("TAG", "getPlaySchedule: ${playScheduleInfoList.size}")
             if (playScheduleInfoList.isNotEmpty()) {
-//                currentMedia = getReadyMedia()
-//                if (currentMedia != null) {
-//                    mediaLiveData.postValue(currentMedia)
-//                }
                 val mediaList = getReadyMediaList()
                 Log.e("TAG", "getPlaySchedule: mediaList size = ${mediaList.size}")
                 if (mediaList.isNotEmpty()) {
-                    mediaListLiveData.postValue(mediaList)
+                    // NEW: Tạo PlaybackSchedule từ mediaList
+                    Log.d("TAG", "========== CREATE PlaybackSchedule IN MainViewModel ==========")
+                    Log.d("TAG", "[getPlaySchedule] Step 1: Getting schedule from AppPreferences...")
+                    
+                    // Lấy Schedule từ AppPreferences.readyScheduleList
+                    val schedule = withContext(ioScope.coroutineContext) {
+                        AppPreferences.readyScheduleList?.firstOrNull()
+                    }
+                    Log.d("TAG", "[getPlaySchedule] Step 1: Schedule: ${schedule?.lichPhatID} - ${schedule?.tenLichPhat}")
+                    
+                    Log.d("TAG", "[getPlaySchedule] Step 2: Creating PlaybackSchedule from ${mediaList.size} media items...")
+                    val playbackSchedule = com.gosmartsignage.player.playback.PlaybackScheduleCalculator.createFromMediaList(
+                        mediaList = mediaList,
+                        schedule = schedule,
+                        preloadBeforeEndMs = 10000L
+                    )
+                    
+                    // Validate
+                    Log.d("TAG", "[getPlaySchedule] Step 3: Validating PlaybackSchedule...")
+                    Log.d("TAG", "[getPlaySchedule] Step 3: Valid media: ${playbackSchedule.validMediaCount}, Invalid media: ${playbackSchedule.invalidMediaCount}")
+                    
+                    // FIXED: Cho phép phát nếu có ít nhất 1 media valid
+                    if (playbackSchedule.validMediaCount == 0) {
+                        Log.e("TAG", "[getPlaySchedule] Step 3: NO VALID MEDIA - Cannot play anything")
+                        Log.e("TAG", "[getPlaySchedule] Step 3: Validation errors: ${playbackSchedule.validationErrors}")
+                        playbackScheduleLiveData.postValue(null)
+                        mediaListLiveData.postValue(emptyList())
+                    } else if (!playbackSchedule.isValid) {
+                        // Có media valid nhưng có một số invalid (như PPTX)
+                        Log.w("TAG", "[getPlaySchedule] Step 3: PlaybackSchedule has ${playbackSchedule.invalidMediaCount} invalid media (will skip them)")
+                        Log.w("TAG", "[getPlaySchedule] Step 3: Validation errors: ${playbackSchedule.validationErrors}")
+                        // Vẫn post PlaybackSchedule để phát các media valid
+                        // InfiniteLoopController sẽ tự động skip invalid media
+                        Log.d("TAG", "[getPlaySchedule] Step 3: Posting PlaybackSchedule with ${playbackSchedule.validMediaCount} valid media...")
+                        playbackScheduleLiveData.postValue(playbackSchedule)
+                        // Filter mediaList để chỉ giữ valid media
+                        val validMediaList = mediaList.filterIndexed { index, _ ->
+                            playbackSchedule.playbackItems.getOrNull(index)?.isValid == true
+                        }
+                        mediaListLiveData.postValue(validMediaList)
+                        Log.d("TAG", "[getPlaySchedule] Step 3: Posted ${validMediaList.size} valid media to mediaListLiveData")
+                    } else {
+                        Log.d("TAG", "[getPlaySchedule] Step 3: PlaybackSchedule VALID")
+                        Log.d("TAG", "[getPlaySchedule] Summary:")
+                        Log.d("TAG", "  - Total media: ${playbackSchedule.totalMediaCount}")
+                        Log.d("TAG", "  - Total duration: ${playbackSchedule.totalDurationFormatted}")
+                        Log.d("TAG", "  - Valid media: ${playbackSchedule.validMediaCount}")
+                        Log.d("TAG", "  - Invalid media: ${playbackSchedule.invalidMediaCount}")
+                        Log.d("TAG", "  - Duration match with server: ${playbackSchedule.durationMatch}")
+                        if (playbackSchedule.durationDifferenceMs > 0) {
+                            Log.w("TAG", "  - Duration difference: ${playbackSchedule.durationDifferenceMs}ms")
+                        }
+                        Log.d("TAG", "  - Media types: Image=${playbackSchedule.getMediaTypeCount(com.gosmartsignage.player.media.MediaRendererFactory.MediaType.IMAGE)}, Video=${playbackSchedule.getMediaTypeCount(com.gosmartsignage.player.media.MediaRendererFactory.MediaType.VIDEO)}, PDF=${playbackSchedule.getMediaTypeCount(com.gosmartsignage.player.media.MediaRendererFactory.MediaType.PDF)}, PPTX=${playbackSchedule.getMediaTypeCount(com.gosmartsignage.player.media.MediaRendererFactory.MediaType.PPTX)}")
+                        Log.d("TAG", "[getPlaySchedule] Step 4: Posting PlaybackSchedule to LiveData...")
+                        playbackScheduleLiveData.postValue(playbackSchedule)
+                        // Giữ mediaListLiveData để backward compatibility
+                        mediaListLiveData.postValue(mediaList)
+                        Log.d("TAG", "========== CREATE PlaybackSchedule IN MainViewModel END ==========")
+                    }
                 } else {
                     Log.w("TAG", "getPlaySchedule: mediaList is empty, not updating UI")
+                    playbackScheduleLiveData.postValue(null)
                     mediaListLiveData.postValue(emptyList())
                 }
             } else {
                 Log.w("TAG", "getPlaySchedule: playScheduleInfoList is empty")
-//                currentMedia = null
-//                mediaLiveData.postValue(null)
+                playbackScheduleLiveData.postValue(null)
                 mediaListLiveData.postValue(emptyList())
             }
         }

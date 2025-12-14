@@ -82,7 +82,67 @@ class PlayerView(context: Context, attrs: AttributeSet?) : RelativeLayout(contex
     }
 
     /**
-     * Set playlist và bắt đầu play
+     * Set PlaybackSchedule và bắt đầu play
+     * NEW: Dùng PlaybackSchedule với tính toán từ đầu
+     */
+    fun setPlaybackSchedule(playbackSchedule: com.gosmartsignage.player.playback.PlaybackSchedule) {
+        Log.d(TAG, "setPlaybackSchedule: ${playbackSchedule.totalMediaCount} items, duration: ${playbackSchedule.totalDurationFormatted}")
+        
+        if (playbackSchedule.playbackItems.isEmpty()) {
+            Log.w(TAG, "setPlaybackSchedule: playbackItems is empty")
+            ivDefault.visibility = View.VISIBLE
+            return
+        }
+
+        if (!havePermission()) {
+            Toast.makeText(context, "Permission denied", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // Stop controller cũ nếu có
+        infiniteLoopController?.stop()
+
+        // Tạo controller mới với listener
+        infiniteLoopController = InfiniteLoopController(
+            rootLayout,
+            currentContainer,
+            nextContainer,
+            playbackListener
+        )
+
+        // Download tất cả media trước
+        val mediaList = playbackSchedule.playbackItems.map { it.originalMedia }
+        downloadAllMedia(mediaList) { downloadedMediaList ->
+            // Update PlaybackSchedule với local file URIs sau khi download
+            updatePlaybackScheduleWithLocalFiles(playbackSchedule, downloadedMediaList)
+            
+            if (downloadedMediaList.isNotEmpty()) {
+                ivDefault.visibility = View.GONE
+                // Bắt đầu play với PlaybackSchedule
+                infiniteLoopController?.startPlaybackSchedule(playbackSchedule)
+            }
+        }
+    }
+    
+    /**
+     * Update PlaybackSchedule với local file URIs sau khi download
+     */
+    private fun updatePlaybackScheduleWithLocalFiles(
+        playbackSchedule: com.gosmartsignage.player.playback.PlaybackSchedule,
+        downloadedMediaList: List<Media>
+    ) {
+        for (item in playbackSchedule.playbackItems) {
+            val downloadedMedia = downloadedMediaList.find { it.mediaID == item.mediaId }
+            if (downloadedMedia != null && downloadedMedia.urlFile != null) {
+                item.updateLocalFile(downloadedMedia.urlFile)
+                // Có thể lấy file size từ file (async)
+                // item.updateFileSize(getFileSize(downloadedMedia.urlFile))
+            }
+        }
+    }
+    
+    /**
+     * Set playlist và bắt đầu play (backward compatibility)
      * NEW: Dùng InfiniteLoopController thay vì ViewPager2
      */
     fun setPlayList(mediaList: List<Media>) {

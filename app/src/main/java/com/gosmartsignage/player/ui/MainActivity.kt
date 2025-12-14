@@ -243,12 +243,26 @@ class MainActivity : BaseActivity() {
             Toast.makeText(this, it.message, Toast.LENGTH_SHORT).show()
         }
 
+        // NEW: Observe PlaybackSchedule
+        viewModel.playbackScheduleLiveData.observe(this) { playbackSchedule ->
+            if (playbackSchedule != null && playbackSchedule.playbackItems.isNotEmpty()) {
+                Log.d("MainActivity", "playbackScheduleLiveData observed: ${playbackSchedule.totalMediaCount} items, duration: ${playbackSchedule.totalDurationFormatted}")
+                rlPlayer.visibility = View.VISIBLE
+                playerView.setPlaybackSchedule(playbackSchedule)
+            } else {
+                Log.w("MainActivity", "playbackScheduleLiveData is null or empty, hiding player")
+                rlPlayer.visibility = View.GONE
+            }
+        }
+        
+        // Keep backward compatibility
         viewModel.mediaListLiveData.observe(this) {
             Log.e("MainActivity", "mediaListLiveData observed: size = ${it.size}")
-            if (it.isNotEmpty()) {
+            // Note: PlaybackSchedule sẽ được ưu tiên, mediaListLiveData chỉ để backward compatibility
+            if (it.isNotEmpty() && viewModel.playbackScheduleLiveData.value == null) {
                 rlPlayer.visibility = View.VISIBLE
                 playerView.setPlayList(it)
-            } else {
+            } else if (it.isEmpty()) {
                 Log.w("MainActivity", "mediaListLiveData is empty, hiding player")
                 rlPlayer.visibility = View.GONE
             }
