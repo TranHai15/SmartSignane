@@ -1,11 +1,21 @@
 package com.gosmartsignage.player.media
 
+import android.content.res.Configuration
+import android.graphics.Point
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.util.Log
+import android.view.Display
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import com.gosmartsignage.player.data.model.Media
 import com.gosmartsignage.player.utils.FileUtils.getUrlFromFile
 import kotlinx.coroutines.Dispatchers
@@ -36,14 +46,16 @@ class ImageRenderer : MediaRenderer {
         container.removeAllViews()
         Log.d(TAG, "[render] Container child count AFTER removeAllViews: ${container.childCount}")
         
-        // Tạo ImageView mới
+        // Tạo ImageView mới với wrap_content để tính toán kích thước sau
         Log.d(TAG, "[render] Creating ImageView...")
         val imageView = AppCompatImageView(container.context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = android.view.Gravity.CENTER
+            }
+            scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(android.graphics.Color.WHITE) // Background trắng để thấy image
         }
         
@@ -52,14 +64,43 @@ class ImageRenderer : MediaRenderer {
         currentImageView = imageView
         Log.d(TAG, "[render] Container child count AFTER addView: ${container.childCount}")
         
-        // Load image bằng Glide (giống code cũ)
+        // Load image bằng Glide với RequestListener để lấy kích thước
         val mediaFile = getUrlFromFile(container.context, media.urlFile ?: "")
         if (mediaFile.isNotBlank()) {
             Log.d(TAG, "[render] Loading image from: $mediaFile")
-            // Dùng Glide như code cũ: Glide.with(context).load(Uri.parse(mediaFile)).centerInside().into(imageView)
             Glide.with(container.context)
                 .load(Uri.parse(mediaFile))
-                .centerInside()  // ✅ Fit màn hình, giữ tỷ lệ, không cắt (giống code cũ)
+                .listener(object : RequestListener<Drawable> {
+                    override fun onLoadFailed(
+                        e: GlideException?,
+                        model: Any?,
+                        target: Target<Drawable>?,
+                        isFirstResource: Boolean
+                    ): Boolean {
+                        Log.e(TAG, "[render] Image load failed: ${e?.message}")
+                        return false
+                    }
+
+                    override fun onResourceReady(
+                        resource: Drawable?,
+                        model: Any?,
+                        target: Target<Drawable>?,
+                        dataSource: DataSource?,
+                        isFirstResource: Boolean
+                    ): Boolean {
+                        // Lấy kích thước ảnh và tính toán layout
+                        resource?.let { drawable ->
+                            val imageWidth = drawable.intrinsicWidth
+                            val imageHeight = drawable.intrinsicHeight
+                            Log.d(TAG, "[render] Image loaded: ${imageWidth}x${imageHeight}")
+                            
+                            if (imageWidth > 0 && imageHeight > 0) {
+                                adjustImageSize(imageView, imageWidth, imageHeight)
+                            }
+                        }
+                        return false // Cho phép Glide tiếp tục xử lý
+                    }
+                })
                 .into(imageView)
             Log.d(TAG, "[render] Image load request sent")
             Log.d(TAG, "========== IMAGE RENDER COMPLETE ==========")
@@ -122,6 +163,61 @@ class ImageRenderer : MediaRenderer {
 
     override fun resume() {
         // Image không cần resume
+    }
+    
+    /**
+     * Tính toán và điều chỉnh kích thước ảnh để fit vào màn hình nhưng giữ tỷ lệ
+     * Ảnh sẽ luôn ở giữa màn hình với khoảng trắng xung quanh nếu cần
+     */
+    private fun adjustImageSize(imageView: ImageView, imageWidth: Int, imageHeight: Int) {
+        try {
+            // Lấy kích thước màn hình
+            val windowManager = imageView.context.getSystemService(android.content.Context.WINDOW_SERVICE) as WindowManager
+            val display: Display = windowManager.defaultDisplay
+            val screenSize = Point()
+            display.getSize(screenSize)
+            val screenWidth = screenSize.x
+            val screenHeight = screenSize.y
+            
+            // Kiểm tra orientation
+            val orientation = imageView.context.resources.configuration.orientation
+            val isPortrait = orientation == Configuration.ORIENTATION_PORTRAIT
+            
+            Log.d(TAG, "[adjustImageSize] Image size: ${imageWidth}x${imageHeight}")
+            Log.d(TAG, "[adjustImageSize] Screen size: ${screenWidth}x${screenHeight}, Orientation: ${if (isPortrait) "PORTRAIT" else "LANDSCAPE"}")
+            
+            // Tính toán tỷ lệ ảnh
+            val imageAspectRatio = imageWidth.toFloat() / imageHeight.toFloat()
+            val screenAspectRatio = screenWidth.toFloat() / screenHeight.toFloat()
+            
+            // Tính toán kích thước hiển thị để fit vào màn hình nhưng giữ tỷ lệ
+            val displayWidth: Int
+            val displayHeight: Int
+            
+            if (imageAspectRatio > screenAspectRatio) {
+                // Ảnh rộng hơn màn hình -> fit theo width
+                displayWidth = screenWidth
+                displayHeight = (screenWidth / imageAspectRatio).toInt()
+            } else {
+                // Ảnh cao hơn màn hình -> fit theo height
+                displayHeight = screenHeight
+                displayWidth = (screenHeight * imageAspectRatio).toInt()
+            }
+            
+            Log.d(TAG, "[adjustImageSize] Calculated display size: ${displayWidth}x${displayHeight}")
+            
+            // Cập nhật layoutParams của ImageView
+            val layoutParams = imageView.layoutParams as FrameLayout.LayoutParams
+            layoutParams.width = displayWidth
+            layoutParams.height = displayHeight
+            layoutParams.gravity = android.view.Gravity.CENTER
+            imageView.layoutParams = layoutParams
+            
+            Log.d(TAG, "[adjustImageSize] ImageView size adjusted to: ${displayWidth}x${displayHeight}")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "[adjustImageSize] Error adjusting image size: ${e.message}", e)
+        }
     }
 }
 

@@ -8,13 +8,31 @@
     android:animateLayoutChanges="true"
     android:background="#000000">
 
+    <!-- Border trên -->
+    <View
+        android:id="@+id/borderTop"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_gravity="top"
+        android:background="#000000" />
+
     <ImageView
         android:id="@+id/pdfImageView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="center"
         android:scaleType="centerInside"
-        android:background="#FFFFFF" />
+        android:background="#FFFFFF"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp" />
+
+    <!-- Border dưới -->
+    <View
+        android:id="@+id/borderBottom"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_gravity="bottom"
+        android:background="#000000" />
 
 </FrameLayout>
 

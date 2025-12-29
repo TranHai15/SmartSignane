@@ -5,7 +5,12 @@ import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.AlphaAnimation
+import android.view.animation.Animation
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import com.gosmartsignage.player.data.model.Media
@@ -36,6 +41,7 @@ class PdfRendererWrapper : MediaRenderer {
     companion object {
         private const val TAG = "PdfRendererWrapper"
         private const val DEFAULT_PAGE_DURATION_MS = 3000L // 3 giây mỗi trang
+        private const val PAGE_TRANSITION_DURATION_MS = 500L // 0.5 giây cho hiệu ứng chuyển trang
     }
 
     override fun render(container: ViewGroup, media: Media) {
@@ -68,21 +74,60 @@ class PdfRendererWrapper : MediaRenderer {
         Log.d(TAG, "Removing old views from container...")
         container.removeAllViews()
         
-        // Tạo ImageView để hiển thị PDF pages
-        Log.d(TAG, "Creating ImageView...")
-        val imageView = AppCompatImageView(container.context).apply {
+        // Tạo wrapper FrameLayout với border
+        val borderSize = (4 * container.context.resources.displayMetrics.density).toInt() // 4dp
+        Log.d(TAG, "Creating PDF wrapper with border (${borderSize}px)...")
+        
+        val wrapperLayout = FrameLayout(container.context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            setBackgroundColor(android.graphics.Color.WHITE) // Background trắng cho container
+        }
+        
+        // Border trên
+        val borderTop = View(container.context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                borderSize,
+                android.view.Gravity.TOP
+            )
+            setBackgroundColor(android.graphics.Color.BLACK)
+        }
+        wrapperLayout.addView(borderTop)
+        
+        // Border dưới
+        val borderBottom = View(container.context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                borderSize,
+                android.view.Gravity.BOTTOM
+            )
+            setBackgroundColor(android.graphics.Color.BLACK)
+        }
+        wrapperLayout.addView(borderBottom)
+        
+        // Tạo ImageView để hiển thị PDF pages
+        Log.d(TAG, "Creating ImageView...")
+        val imageView = AppCompatImageView(container.context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply {
+                topMargin = borderSize
+                bottomMargin = borderSize
+            }
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setBackgroundColor(android.graphics.Color.WHITE) // Background trắng để thấy PDF
         }
         
-        Log.d(TAG, "Adding ImageView to container...")
-        container.addView(imageView)
+        wrapperLayout.addView(imageView)
+        
+        Log.d(TAG, "Adding wrapper to container...")
+        container.addView(wrapperLayout)
         currentImageView = imageView
-        Log.d(TAG, "ImageView added, container child count: ${container.childCount}")
+        Log.d(TAG, "PDF wrapper added, container child count: ${container.childCount}")
         
         // Load PDF
         Log.d(TAG, "Getting file path from URL...")
@@ -205,14 +250,52 @@ class PdfRendererWrapper : MediaRenderer {
             page.close()
             Log.d(TAG, "[renderPage] Page rendered to bitmap")
             
-            Log.d(TAG, "[renderPage] Setting bitmap to ImageView...")
-            imageView.setImageBitmap(bitmap)
+            // Thêm hiệu ứng fade khi chuyển trang
+            Log.d(TAG, "[renderPage] Applying fade transition animation...")
+            applyPageTransition(imageView, bitmap)
             currentPage = pageIndex
             
             Log.d(TAG, "[renderPage] SUCCESS: PDF page ${pageIndex + 1}/$totalPages rendered and displayed")
         } catch (e: Exception) {
             Log.e(TAG, "[renderPage] ERROR rendering page $pageIndex: ${e.message}", e)
             e.printStackTrace()
+        }
+    }
+    
+    /**
+     * Áp dụng hiệu ứng chuyển trang (fade in/out)
+     */
+    private fun applyPageTransition(imageView: ImageView, newBitmap: Bitmap) {
+        try {
+            // Fade out animation
+            val fadeOut = AlphaAnimation(1.0f, 0.0f).apply {
+                duration = PAGE_TRANSITION_DURATION_MS / 2
+                interpolator = AccelerateDecelerateInterpolator()
+                setAnimationListener(object : Animation.AnimationListener {
+                    override fun onAnimationStart(animation: Animation?) {}
+                    
+                    override fun onAnimationEnd(animation: Animation?) {
+                        // Đổi bitmap khi fade out xong
+                        imageView.setImageBitmap(newBitmap)
+                        
+                        // Fade in animation
+                        val fadeIn = AlphaAnimation(0.0f, 1.0f).apply {
+                            duration = PAGE_TRANSITION_DURATION_MS / 2
+                            interpolator = AccelerateDecelerateInterpolator()
+                        }
+                        imageView.startAnimation(fadeIn)
+                    }
+                    
+                    override fun onAnimationRepeat(animation: Animation?) {}
+                })
+            }
+            
+            imageView.startAnimation(fadeOut)
+            Log.d(TAG, "[applyPageTransition] Fade transition started")
+        } catch (e: Exception) {
+            Log.e(TAG, "[applyPageTransition] Error applying transition: ${e.message}", e)
+            // Fallback: set bitmap trực tiếp nếu animation lỗi
+            imageView.setImageBitmap(newBitmap)
         }
     }
     
