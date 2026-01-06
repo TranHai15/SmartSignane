@@ -128,16 +128,19 @@ class InfiniteLoopController(
                     }
                 }
 
-                // 3. Crossfade
+                // 3. Crossfade & Cleanup (Bọc trong try-finally để đảm bảo an toàn volume)
                 if (coroutineContext.isActive) {
-                    performCrossfade()
-                }
-
-                // 4. Cleanup & Swap
-                if (coroutineContext.isActive) {
-                    cleanupAfterCrossfade()
-                    val nextIndex = getNextIndex()
-                    setCurrentIndexSafe(nextIndex)
+                    try {
+                        performCrossfade()
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Crossfade failed: ${e.message}")
+                    } finally {
+                        cleanupAfterCrossfade()
+                        
+                        // 4. Update Index
+                        val nextIndex = getNextIndex()
+                        setCurrentIndexSafe(nextIndex)
+                    }
                 }
 
             } catch (e: CancellationException) {
@@ -251,6 +254,10 @@ class InfiniteLoopController(
 
             val animDuration = CROSSFADE_DURATION_MS
 
+            // Capture local references to avoid race condition when swapping renderers
+            val fadeOutRenderer = currentRenderer
+            val fadeInRenderer = nextRenderer
+
             // View Alpha Animation
             currentContainer.animate().alpha(0f).setDuration(animDuration).start()
             nextContainer.animate().alpha(1f).setDuration(animDuration).start()
@@ -261,9 +268,9 @@ class InfiniteLoopController(
             volumeAnimator.addUpdateListener { animator ->
                 val value = animator.animatedValue as Float
                 // Fade In Next: 0 -> 1
-                nextRenderer?.setVolume(value)
+                fadeInRenderer?.setVolume(value)
                 // Fade Out Current: 1 -> 0
-                currentRenderer?.setVolume(1f - value)
+                fadeOutRenderer?.setVolume(1f - value)
             }
             volumeAnimator.start()
             
@@ -288,9 +295,6 @@ class InfiniteLoopController(
             currentRenderer = nextRenderer
             nextRenderer = null
             
-            // Ensure volume is max after transition (failsafe)
-            currentRenderer?.setVolume(1.0f)
-            
             // Swap Variables
             val temp = currentContainer
             currentContainer = nextContainer
@@ -298,6 +302,10 @@ class InfiniteLoopController(
             
             currentContainer.tag = "CURRENT"
             nextContainer.tag = "NEXT"
+
+            // CHỐT CHẶN AN TOÀN: Luôn set volume về 100% sau khi swap
+            // Bất kể animation có chạy xong hay không
+            currentRenderer?.setVolume(1.0f)
         }
     }
 
@@ -343,7 +351,6 @@ class InfiniteLoopController(
     fun skipToNext() {
         scope.launch {
             setCurrentIndexSafe(getNextIndex())
-            // Force play bài tiếp theo ngay lập tức
             playCurrentMedia()
         }
     }
@@ -353,7 +360,6 @@ class InfiniteLoopController(
             val currentIdx = getCurrentIndexSafe()
             val prevIndex = if (currentIdx > 0) currentIdx - 1 else playlist.size - 1
             setCurrentIndexSafe(prevIndex)
-            // Cần gọi playCurrentMedia để cập nhật hiển thị ngay lập tức khi skip
             playCurrentMedia()
         }
     }

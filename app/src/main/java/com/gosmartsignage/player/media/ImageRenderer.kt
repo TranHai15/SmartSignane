@@ -42,7 +42,7 @@ class ImageRenderer : MediaRenderer {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(android.graphics.Color.BLACK) // Background đen
         }
         

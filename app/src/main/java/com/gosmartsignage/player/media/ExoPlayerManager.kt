@@ -44,8 +44,16 @@ class ExoPlayerManager(private val context: Context) {
             )
             .build()
 
+        // Cấu hình Audio Attributes để giành quyền ưu tiên âm thanh
+        val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
         exoPlayer = ExoPlayer.Builder(context, renderersFactory)
             .setLoadControl(loadControl)
+            .setAudioAttributes(audioAttributes, true) // handleAudioFocus = true
+            .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
                 // Cấu hình player
