@@ -19,9 +19,8 @@ object MediaRendererFactory {
             MediaType.VIDEO -> VideoRenderer(context)
             MediaType.PDF -> PdfRendererWrapper()
             MediaType.PPTX -> {
-                // TODO: Implement PptxRenderer khi có Apryse SDK
-                // Tạm thời fallback về ImageRenderer
-                ImageRenderer()
+                // Sử dụng WebView renderer để hỗ trợ animation (yêu cầu file convert sang HTML hoặc dùng thư viện JS)
+                PptxRenderer()
             }
         }
     }

@@ -11,7 +11,7 @@
         android:id="@+id/currentContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#FFFFFF"
+        android:background="#000000"
         android:visibility="visible" />
 
     <!-- Next Container - Đã preload, chờ sẵn (invisible) -->
@@ -19,7 +19,7 @@
         android:id="@+id/nextContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#FFFFFF"
+        android:background="#000000"
         android:visibility="gone" />
 
     <!-- Default Image (khi chưa có media) -->
@@ -32,4 +32,3 @@
         tools:srcCompat="@drawable/ic_background" />
 
 </FrameLayout>
-

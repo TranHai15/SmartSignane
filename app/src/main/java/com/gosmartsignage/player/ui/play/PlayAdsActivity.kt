@@ -1,110 +1,60 @@
 package com.gosmartsignage.player.ui.play
 
-import android.net.Uri
 import android.os.Bundle
-import android.os.CountDownTimer
-import android.view.View
-import android.widget.VideoView
-import androidx.appcompat.widget.AppCompatImageView
-import androidx.core.content.ContextCompat
+import android.util.Log
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.lifecycle.ViewModelProvider
 import com.gosmartsignage.player.R
 import com.gosmartsignage.player.base.BaseActivity
-import com.gosmartsignage.player.data.model.Media
-import com.gosmartsignage.player.model.MediaInfo
-import com.gosmartsignage.player.work.PlayTimer
+import com.gosmartsignage.player.ui.InfiniteLoopController
 import com.gosmartsignage.player.work.event.StartSyncDataEvent
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
-import java.time.LocalTime
 
 class PlayAdsActivity : BaseActivity() {
 
     companion object {
-        val EXTRA_SCHEDULE_KEY = "EXTRA_SCHEDULE_KEY"
+        private const val TAG = "PlayAdsActivity"
     }
 
-    private val videoView: VideoView by lazy {
-        findViewById(R.id.videoView)
-    }
-    private val ivImageAds: AppCompatImageView by lazy {
-        findViewById(R.id.ivImageAds)
-    }
-    private val ivPrev: AppCompatImageView by lazy {
-        findViewById(R.id.ivPrev)
-    }
-    private val ivPlay: AppCompatImageView by lazy {
-        findViewById(R.id.ivPlay)
-    }
-    private val ivNext: AppCompatImageView by lazy {
-        findViewById(R.id.ivNext)
-    }
+    private lateinit var loopController: InfiniteLoopController
+    private var isPlaylistStarted = false
 
     private val viewModel by lazy {
         ViewModelProvider(this)[PlayAdsViewModel::class.java]
     }
 
-    var playTimer: CountDownTimer? = null
-
-    var currentMedia: Media? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_play_ads)
+        // Sử dụng layout mới hỗ trợ Double Buffering
+        setContentView(R.layout.layout_player_new)
 
+        // Init views từ layout_player_new.xml
+        val rootLayout = findViewById<FrameLayout>(R.id.rootLayout)
+        val currentContainer = findViewById<FrameLayout>(R.id.currentContainer)
+        val nextContainer = findViewById<FrameLayout>(R.id.nextContainer)
 
+        // Init Controller
+        loopController = InfiniteLoopController(
+            rootLayout = rootLayout,
+            currentContainer = currentContainer,
+            nextContainer = nextContainer
+        )
 
-        ivPlay.setOnClickListener {
-            playPauseVideo()
+        // Observe Playlist
+        viewModel.playlistLiveData.observe(this) { mediaList ->
+            if (mediaList.isNotEmpty() && !isPlaylistStarted) {
+                Log.d(TAG, "Received playlist with ${mediaList.size} items")
+                loopController.startPlaylist(mediaList)
+                isPlaylistStarted = true
+            } else if (mediaList.isEmpty()) {
+                Log.w(TAG, "Received empty playlist")
+                // Có thể hiện ảnh default hoặc thông báo
+            }
         }
 
-        ivNext.setOnClickListener {
-            viewModel.nextVideo()
-        }
-
-        ivPrev.setOnClickListener {
-            viewModel.prevVideo()
-        }
-
-        videoView.setOnCompletionListener {
-            viewModel.nextVideo()
-        }
-
-        viewModel.mediaLiveData.observe(this) {
-            currentMedia = it
-//            if(it?.mediaPath != null){
-                if (it.mediaType.equals("video", true)) {
-                    ivImageAds.visibility = View.INVISIBLE
-                    videoView.visibility = View.VISIBLE
-
-                    videoView.setVideoURI(Uri.parse(it.urlFile))
-
-                    videoView.start()
-                } else {
-                    ivImageAds.visibility = View.VISIBLE
-                    videoView.visibility = View.INVISIBLE
-
-                    playTimer?.cancel()
-
-                    val localTime = LocalTime.parse(it.thoiLuongTrinhChieu?:"00:00:00");
-                    val hours = localTime.hour
-                    val minutes = localTime.minute
-                    val seconds = localTime.second
-                    val timestamp = hours * 3600 + minutes * 60 + seconds * 1L
-
-                    playTimer = PlayTimer(timestamp) {
-                        viewModel.nextVideo()
-                    }
-
-                    playTimer?.start()
-
-                    ivImageAds.setImageURI(Uri.parse(it.urlFile))
-
-                }
-                ivPlay.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_resume))
-//            }
-        }
-
+        // Fetch data
         viewModel.getPlaySchedule()
     }
 
@@ -113,26 +63,15 @@ class PlayAdsActivity : BaseActivity() {
         EventBus.getDefault().register(this)
     }
 
-    override fun onPause() {
-        super.onPause()
-        if(currentMedia!=null && currentMedia?.urlFile != null){
-            if (currentMedia?.mediaType.equals("video", true))
-                playPauseVideo()
-//            if (currentMedia!!.getMediaType() == MediaInfo.MEDIA_TYPE.VIDEO) {
-//                playPauseVideo()
-//            }
-        }
-    }
-
     override fun onResume() {
         super.onResume()
-        if(currentMedia!=null && currentMedia?.urlFile != null){
-            if (currentMedia?.mediaType.equals("video", true))
-                playPauseVideo()
-//            if (currentMedia!!.getMediaType() == MediaInfo.MEDIA_TYPE.VIDEO) {
-//                playPauseVideo()
-//            }
-        }
+        // Resume playback (quan trọng khi quay lại từ PPTX external app)
+        loopController.resume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        loopController.pause()
     }
 
     override fun onStop() {
@@ -141,26 +80,12 @@ class PlayAdsActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        playTimer?.cancel()
+        loopController.stop()
         super.onDestroy()
-    }
-
-
-    private fun playPauseVideo() {
-        if (videoView.isPlaying) {
-            videoView.pause()
-            ivPlay.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_play))
-        } else {
-            val currentPosition = videoView.currentPosition
-            videoView.seekTo(currentPosition)
-            videoView.start()
-            ivPlay.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_resume))
-        }
     }
 
     @Subscribe(sticky = true)
     fun onStartSyncEvent(event: StartSyncDataEvent){
         finish()
     }
-
 }

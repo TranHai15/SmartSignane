@@ -56,6 +56,7 @@ internal object CoilImageLoader : IImageLoader {
         val request = ImageRequest.Builder(activity)
             .data(url)
             .target(view)
+            .crossfade(true)
             .memoryCachePolicy(
                 if (ignoreCache) coil.request.CachePolicy.DISABLED
                 else coil.request.CachePolicy.ENABLED
@@ -97,6 +98,7 @@ internal object CoilImageLoader : IImageLoader {
         val request = ImageRequest.Builder(fragment.requireContext())
             .data(url)
             .target(view)
+            .crossfade(true)
             .memoryCachePolicy(
                 if (ignoreCache) coil.request.CachePolicy.DISABLED
                 else coil.request.CachePolicy.ENABLED
@@ -124,6 +126,7 @@ internal object CoilImageLoader : IImageLoader {
             .target(view)
             .error(errorDrawable)
             .placeholder(errorDrawable)
+            .crossfade(true)
             .memoryCachePolicy(
                 if (ignoreCache) coil.request.CachePolicy.DISABLED
                 else coil.request.CachePolicy.ENABLED

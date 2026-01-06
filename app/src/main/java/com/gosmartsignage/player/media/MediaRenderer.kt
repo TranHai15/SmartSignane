@@ -35,5 +35,11 @@ interface MediaRenderer {
      * Resume media (nếu đã pause)
      */
     fun resume()
+
+    /**
+     * Set volume (0.0f - 1.0f)
+     * Dùng cho audio crossfade
+     */
+    fun setVolume(volume: Float)
 }
 

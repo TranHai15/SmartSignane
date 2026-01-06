@@ -123,5 +123,9 @@ class VideoRenderer(private val context: android.content.Context) : MediaRendere
     override fun resume() {
         exoPlayerManager?.play()
     }
+
+    override fun setVolume(volume: Float) {
+        exoPlayerManager?.setVolume(volume)
+    }
 }
 

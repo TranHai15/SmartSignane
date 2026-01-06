@@ -43,7 +43,7 @@ class ImageRenderer : MediaRenderer {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setBackgroundColor(android.graphics.Color.WHITE) // Background trắng để thấy image
+            setBackgroundColor(android.graphics.Color.BLACK) // Background đen
         }
         
         Log.d(TAG, "[render] Adding ImageView to container...")
@@ -125,6 +125,10 @@ class ImageRenderer : MediaRenderer {
 
     override fun resume() {
         // Image không cần resume
+    }
+
+    override fun setVolume(volume: Float) {
+        // Image không có tiếng
     }
 }
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.*
 class PlayAdsViewModel: ViewModel() {
 
     val mediaLiveData: MutableLiveData<Media> = MutableLiveData()
+    val playlistLiveData: MutableLiveData<List<Media>> = MutableLiveData() // New LiveData
 
     private var scheduleIndex: Int = -1
 
@@ -26,6 +27,13 @@ class PlayAdsViewModel: ViewModel() {
             }?.map {
                 PlayScheduleInfo(it)
             } ?: mutableListOf()
+
+            // Prepare flat playlist for InfiniteLoopController
+            val allMedia = mutableListOf<Media>()
+            playScheduleInfoList.forEach { schedule ->
+                allMedia.addAll(schedule.getAllMedia())
+            }
+            playlistLiveData.postValue(allMedia)
 
             val mediaInfo = getReadyMedia()
 

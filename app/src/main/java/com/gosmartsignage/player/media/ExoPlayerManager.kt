@@ -30,7 +30,22 @@ class ExoPlayerManager(private val context: Context) {
     fun createPlayer(): ExoPlayer {
         releasePlayer() // Release player cũ nếu có
 
-        exoPlayer = ExoPlayer.Builder(context)
+        // Tối ưu renderers: EXTENSION_RENDERER_MODE_ON cho phép dùng Software Decoder nếu cần (fix mất tiếng)
+        val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
+            .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+
+        // Tối ưu buffering: Tăng buffer size cho Signage
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15000, // Min buffer: 15s
+                50000, // Max buffer: 50s
+                2500,  // Buffer to start play: 2.5s
+                5000   // Buffer to resume: 5s
+            )
+            .build()
+
+        exoPlayer = ExoPlayer.Builder(context, renderersFactory)
+            .setLoadControl(loadControl)
             .build()
             .apply {
                 // Cấu hình player
@@ -38,7 +53,7 @@ class ExoPlayerManager(private val context: Context) {
                 volume = 1f
             }
 
-        Log.d(TAG, "ExoPlayer created")
+        Log.d(TAG, "ExoPlayer created with optimized config (Software Audio Enabled)")
         return exoPlayer!!
     }
 
@@ -71,16 +86,39 @@ class ExoPlayerManager(private val context: Context) {
 
     /**
      * Preload video (tải vài MB đầu nhưng không play)
+     * Note: Hàm này sẽ tạo player, load, đợi buffer một chút rồi release ngay.
+     * Mục đích là để ExoPlayer cache file vào disk/memory cache (nếu có cấu hình cache).
      */
-    suspend fun preloadVideo(url: String): ExoPlayer {
-        return withContext(Dispatchers.IO) {
-            val player = createPlayer()
-            val mediaItem = MediaItem.fromUri(Uri.parse(url))
-            player.setMediaItem(mediaItem)
-            player.prepare()
-            player.playWhenReady = false // Không tự động play
-            Log.d(TAG, "Video preloaded: $url")
-            player
+    suspend fun preloadVideo(url: String) {
+        withContext(Dispatchers.Main) { // ExoPlayer phải tạo trên Main thread (hoặc Looper thread)
+            var tempPlayer: ExoPlayer? = null
+            try {
+                // Config load control aggressive hơn cho preload
+                val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(5000, 5000, 1000, 1000)
+                    .build()
+
+                tempPlayer = ExoPlayer.Builder(context)
+                    .setLoadControl(loadControl)
+                    .build()
+
+                val mediaItem = MediaItem.fromUri(Uri.parse(url))
+                tempPlayer.setMediaItem(mediaItem)
+                tempPlayer.playWhenReady = false
+                tempPlayer.prepare()
+                
+                Log.d(TAG, "Preload started for: $url")
+                
+                // Giữ player sống một chút để nó kịp download chunk đầu tiên
+                // (Đây là cách đơn giản, chuẩn hơn là dùng CacheDataSource nhưng phức tạp hơn)
+                kotlinx.coroutines.delay(2000) 
+                
+            } catch (e: Exception) {
+                Log.e(TAG, "Error during preload: ${e.message}")
+            } finally {
+                tempPlayer?.release()
+                Log.d(TAG, "Preload finished and player released for: $url")
+            }
         }
     }
 
@@ -199,10 +237,17 @@ class ExoPlayerManager(private val context: Context) {
     }
 
     /**
+     * Set volume (0.0 - 1.0)
+     */
+    fun setVolume(volume: Float) {
+        Log.v(TAG, "setVolume: $volume")
+        exoPlayer?.volume = volume
+    }
+
+    /**
      * Get current ExoPlayer instance
      */
     fun getPlayer(): ExoPlayer? {
         return exoPlayer
     }
 }
-
