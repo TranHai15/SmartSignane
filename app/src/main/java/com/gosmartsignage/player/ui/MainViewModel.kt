@@ -165,10 +165,9 @@ class MainViewModel : ViewModel() {
 
     fun getPlaySchedule(isNewSchedule: Boolean) {
         mainScope.launch {
-            if (playScheduleInfoList.isNotEmpty() && !isNewSchedule) {
-                return@launch
-            }
-
+            // REMOVED: The check (playScheduleInfoList.isNotEmpty() && !isNewSchedule) was preventing 
+            // the playlist from updating when a time-based schedule became active/inactive without server data changes.
+            
             playScheduleInfoList = withContext(ioScope.coroutineContext) {
                 AppPreferences.readyScheduleList
             }?.map {

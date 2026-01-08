@@ -195,9 +195,10 @@ class ScheduleTimerTask : TimerTask() {
                 try {
                     AppPreferences.currentScheduleList?.forEach { schedule ->
                         if (schedule.chiaNgay == false) {
-                            listReady.addAll(AppPreferences.currentScheduleList ?: mutableListOf())
-                            return@forEach
+                            // Lịch luôn luôn phát
+                            listReady.add(schedule)
                         } else {
+                            // Lịch phát theo khung giờ
                             schedule.listScheduleDate?.forEach { scheduleTime ->
                                 if (scheduleTime.ngayPhat?.isNotEmpty() == true && (scheduleTime.ngayPhat?.length
                                         ?: 0) >= 11

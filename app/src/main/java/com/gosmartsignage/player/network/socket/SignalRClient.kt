@@ -45,7 +45,7 @@ class SignalRClient(
         if (hubConnection != null && hubConnection?.connectionState == HubConnectionState.CONNECTED) return
         if (hubConnection != null) hubConnection?.stop()
 
-        val serverUrl = "https://displaycms.gosol.com.vn/slideHub"
+        val serverUrl = "https://unittest.gosol.com.vn/slideHub"
         hubConnection = HubConnectionBuilder.create(serverUrl).withTransport(TransportEnum.ALL)
             .build()
 
@@ -73,36 +73,43 @@ class SignalRClient(
     }
 
     private fun registerCallbacks() {
+        Log.d("SignalRClient", "Registering socket callbacks")
         hubConnection?.on(
             "RequestType",
             { message: Any ->
+                Log.d("SignalRClient", "RAW EVENT RECEIVED: RequestType with data: $message")
                 context.runOnUiThread {
                     try {
-                        print("SignalRClient RequestType event received: $message")
-                        val json = JSONObject(Gson().toJson(message))
+                        val jsonString = Gson().toJson(message)
+                        Log.d("SignalRClient", "JSON converted message: $jsonString")
+                        val json = JSONObject(jsonString)
                         if (json.has("requestType")) {
                             val requestType = json.getInt("requestType")
+                            Log.d("SignalRClient", "Parsed requestType: $requestType")
                             when (requestType) {
                                 1 -> {
-                                    Log.d("SignalRClient", "Update received")
+                                    Log.d("SignalRClient", "EVENT MATCHED: Update (1)")
                                     onUpdate.invoke()
                                 }
 
                                 2 -> {
-                                    Log.d("SignalRClient", "Capture received")
+                                    Log.d("SignalRClient", "EVENT MATCHED: Capture (2)")
                                     onCapture.invoke()
                                 }
 
                                 3 -> {
-                                    Log.d("SignalRClient", "SendInfo received")
+                                    Log.d("SignalRClient", "EVENT MATCHED: SendInfo (3)")
                                     sendDeviceInfo()
                                 }
+                                else -> {
+                                    Log.w("SignalRClient", "UNKNOWN requestType received: $requestType")
+                                }
                             }
+                        } else {
+                            Log.w("SignalRClient", "Message does not contain 'requestType' field")
                         }
-                        val receivedMessage = "Received message: $message\n"
-                        Log.d("SignalRClient", receivedMessage)
                     } catch (e: java.lang.Exception) {
-                        Log.e("SignalRClient", "Exception in on callback: ${e.message}")
+                        Log.e("SignalRClient", "Exception in processing 'RequestType' callback: ${e.message}", e)
                     }
                 }
             },
@@ -151,12 +158,11 @@ class SignalRClient(
         val deviceId = DeviceUtils.getDeviceId(MainApplication.getApplicationContext())
         Log.d("SignalRClient", "registerDevice: $deviceId")
         hubConnection?.invoke("RegisterDevice", deviceId)
-            ?.doOnError { error ->
-                Log.e("SignalRClient", "Error registering device: ${error.message}")
-            }
-            ?.subscribe {
+            ?.subscribe({
                 Log.d("SignalRClient", "Device registered successfully")
-            }
+            }, { error ->
+                Log.e("SignalRClient", "Error registering device: ${error.message}", error)
+            })
     }
 
     @SuppressLint("CheckResult")
@@ -170,12 +176,11 @@ class SignalRClient(
         Log.d("SignalRClient", "sendDeviceInfo: $deviceInfo")
 
         hubConnection?.invoke("SendInfoDisplay", deviceCode, dataRequest)
-            ?.doOnError { error ->
-                Log.e("SignalRClient", "Error sending device info: ${error.message}")
-            }
-            ?.subscribe {
+            ?.subscribe({
                 Log.d("SignalRClient", "Device info sent successfully")
-            }
+            }, { error ->
+                Log.e("SignalRClient", "Error sending device info: ${error.message}", error)
+            })
     }
 
     @ExperimentalCoroutinesApi

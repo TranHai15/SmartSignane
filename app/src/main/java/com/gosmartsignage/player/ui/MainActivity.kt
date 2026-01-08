@@ -316,9 +316,11 @@ class MainActivity : BaseActivity() {
 
         signalRClient = SignalRClient(this,
             onUpdate = {
+                Log.d("MainActivity", "SignalR: onUpdate callback triggered")
                 syncDataTimer.cancel()
                 viewModel.checkDisplayReady()
             }, onCapture = {
+                Log.d("MainActivity", "SignalR: onCapture callback triggered")
                 val service = NetworkFactory.createDeviceServer(ApiService::class.java)
                     ?: throw APIException("error create service!")
                 val hardwareKey = DeviceUtils.getDeviceId(MainApplication.getApplicationContext())
@@ -336,9 +338,11 @@ class MainActivity : BaseActivity() {
                             val response = service.captureDisplay(body, hardwareKeyRequestBody)
                             Log.d("scp", "onCapture captureDisplay: ${response.message}")
                         } catch (e: Exception) {
-                            e.printStackTrace()
+                            Log.e("scp", "onCapture error: ${e.message}", e)
                         }
                     }
+                } else {
+                    Log.e("scp", "onCapture: Failed to get screenshot bitmap")
                 }
             }
         )
@@ -450,8 +454,7 @@ class MainActivity : BaseActivity() {
     private fun initSyncDataWork() {
         syncDataTimer.cancel()
         syncDataTimer = Timer() // Tạo một Timer mới sau khi hủy Timer cũ
-        syncDataTimer.schedule(ScheduleTimerTask(), 0)
-//        syncDataTimer.schedule(ScheduleTimerTask(), 0, 1 * 60 * 1000)
+        syncDataTimer.schedule(ScheduleTimerTask(), 0, 1 * 60 * 1000)
 
         signalRClient?.connect()
     }
