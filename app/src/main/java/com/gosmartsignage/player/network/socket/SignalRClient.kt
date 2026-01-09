@@ -45,7 +45,7 @@ class SignalRClient(
         if (hubConnection != null && hubConnection?.connectionState == HubConnectionState.CONNECTED) return
         if (hubConnection != null) hubConnection?.stop()
 
-        val serverUrl = "https://displaycms.gosol.com.vn/slideHub"
+        val serverUrl = "https://unittest.gosol.com.vn/slideHub"
         hubConnection = HubConnectionBuilder.create(serverUrl).withTransport(TransportEnum.ALL)
             .build()
 

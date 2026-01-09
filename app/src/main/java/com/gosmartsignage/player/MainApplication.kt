@@ -33,21 +33,5 @@ class MainApplication : Application() {
                 this
             )
         )
-
-
-//        val logsDirectory: File = AndroidLogger.getDefaultLogFilesDirectory(this)
-//        val logFileMaxSizeBytes = 2 * 1024 * 1024 // 2Mb
-//
-//        try {
-//            AndroidLogger.initialize(
-//                this,
-//                logsDirectory,
-//                "Log_File_Name",
-//                logFileMaxSizeBytes,
-//                false
-//            )
-//        } catch (e: IOException) {
-//            // Some error happened - most likely there is no free space on the system
-//        }
     }
 }

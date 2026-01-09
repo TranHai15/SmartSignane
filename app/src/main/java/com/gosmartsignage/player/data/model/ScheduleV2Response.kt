@@ -81,6 +81,8 @@ class Media {
     @SerializedName("UrlFile")
     @Expose
     var urlFile: String? = ""
+
+    var mediaPath: String? = ""
 }
 
 @Keep

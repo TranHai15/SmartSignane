@@ -296,9 +296,9 @@ class ScheduleTimerTask : TimerTask() {
             Log.e("TAG", "syncDataSchedule: schedule ${gson.toJson(scheduleInfoList)}")
         }
 
-//        withContext(ioScope.coroutineContext) {
-//            removeFileIfNotExistMediaList(allScheduleMediaList)
-//        }
+        withContext(ioScope.coroutineContext) {
+            removeFileIfNotExistMediaList(allScheduleMediaList)
+        }
 
         return scheduleInfoList
     }
@@ -383,55 +383,54 @@ class ScheduleTimerTask : TimerTask() {
                 }
             }
 
-//            downLoadAllMediaFromMediaList(mediaInfoListInput)
-            mediaInfoListInput
+            downLoadAllMediaFromMediaList(mediaInfoListInput)
         }.toMutableList()
 
         return mediaInfoList
     }
 
-//    private suspend fun downLoadAllMediaFromMediaList(mediaInfoListInput: List<Media>): List<Media> {
-//        val mediaInfoList = mediaInfoListInput.toMutableList()
-//        withContext(ioScope.coroutineContext) {
-//            val allMediaList = repo.getListMedia()
-//
-//            Log.e("TAG", "downLoadAllMediaFromMediaList: allMediaList-${allMediaList.size}")
-//            Log.e("TAG", "save path: ${AppPreferences.systemPath}")
-//
-//            for (i in 0 until mediaInfoList.size) {
-//                if (mediaInfoList[i].tenFile.isNullOrBlank()) {
-//                    launch {
-//                        Log.e("TAG", "download start ${mediaInfoList[i].tenFile}")
-//                        try {
-//                            val mediaItemName = mediaInfoList[i].tenFile
-//                            val mediaInfo = allMediaList.find { it.mediaName == mediaItemName }
-//                            if (mediaInfo != null) {
-//                                mediaInfo.mediaPath = repo.downLoadMedia(mediaInfo)
-//                                mediaInfoList[i] = mediaInfo
-//                                Log.e(
-//                                    "TAG",
-//                                    "loadMediaIndex: $i ${mediaInfo.mediaId}-${mediaInfo.mediaName} ${mediaInfo.mediaPath}"
-//                                )
-//                            }
-//                        } catch (e: Exception) {
-//                            e.printStackTrace()
-//                            Log.e(
-//                                "TAG", "download fail: ${mediaInfoList[i].tenFile} ${e.message}"
-//                            )
-//                        }
-//                    }
-//                } else {
-//                    Log.e("TAG", "re-use media: ${mediaInfoList[i].tenFile}")
-//                }
-//            }
-//        }
-//
-//        withContext(Dispatchers.IO) {
-//            mediaInfoList.removeIf { it.mediaID == -1 }
-//        }
-//
-//        return mediaInfoList
-//    }
+    private suspend fun downLoadAllMediaFromMediaList(mediaInfoListInput: List<Media>): List<Media> {
+        val mediaInfoList = mediaInfoListInput.toMutableList()
+        withContext(ioScope.coroutineContext) {
+            val allMediaList = repo.getListMedia()
+
+            Log.e("TAG", "downLoadAllMediaFromMediaList: allMediaList-${allMediaList.size}")
+            Log.e("TAG", "save path: ${AppPreferences.systemPath}")
+
+            for (i in 0 until mediaInfoList.size) {
+                if (mediaInfoList[i].mediaPath.isNullOrBlank()) {
+                    launch {
+                        Log.e("TAG", "download start ${mediaInfoList[i].tenFile}")
+                        try {
+                            val mediaItemName = mediaInfoList[i].tenFile
+                            val mediaInfo = allMediaList.find { it.mediaName == mediaItemName }
+                            if (mediaInfo != null) {
+                                mediaInfo.mediaPath = repo.downLoadMedia(mediaInfo)
+                                mediaInfoList[i].mediaPath = mediaInfo.mediaPath
+                                Log.e(
+                                    "TAG",
+                                    "loadMediaIndex: $i ${mediaInfo.mediaId}-${mediaInfo.mediaName} ${mediaInfo.mediaPath}"
+                                )
+                            }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                            Log.e(
+                                "TAG", "download fail: ${mediaInfoList[i].tenFile} ${e.message}"
+                            )
+                        }
+                    }
+                } else {
+                    Log.e("TAG", "re-use media: ${mediaInfoList[i].tenFile}")
+                }
+            }
+        }
+
+        withContext(Dispatchers.IO) {
+            mediaInfoList.removeIf { it.mediaID == -1 }
+        }
+
+        return mediaInfoList
+    }
 
     private fun mapMediaListFromAllScheduleMediaList(
         mediaList: List<Media>?, allScheduleMediaList: List<Media>

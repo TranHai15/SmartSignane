@@ -168,7 +168,6 @@ class InfiniteLoopController(
                         currentRenderer?.release()
                         currentRenderer = MediaRendererFactory.createRenderer(context, media)
                         currentRenderer?.render(currentContainer, media)
-                        currentRenderer?.setVolume(1.0f) // Ensure full volume
                         true
                     } catch (e: Exception) {
                         false
@@ -229,7 +228,7 @@ class InfiniteLoopController(
                         
                         nextRenderer = MediaRendererFactory.createRenderer(context, media)
                         nextRenderer?.render(nextContainer, media)
-                        nextRenderer?.setVolume(0f) // Start silent for crossfade
+                        nextRenderer?.pause() // Fix: Pause immediately to prevent audio leak
                         true
                     } catch (e: Exception) {
                         false
@@ -258,22 +257,13 @@ class InfiniteLoopController(
             val fadeOutRenderer = currentRenderer
             val fadeInRenderer = nextRenderer
 
+            // Fix: Start playing the next video right before showing it
+            fadeInRenderer?.resume()
+
             // View Alpha Animation
             currentContainer.animate().alpha(0f).setDuration(animDuration).start()
             nextContainer.animate().alpha(1f).setDuration(animDuration).start()
 
-            // Volume Animation (Crossfade Audio)
-            val volumeAnimator = ValueAnimator.ofFloat(0f, 1f)
-            volumeAnimator.duration = animDuration
-            volumeAnimator.addUpdateListener { animator ->
-                val value = animator.animatedValue as Float
-                // Fade In Next: 0 -> 1
-                fadeInRenderer?.setVolume(value)
-                // Fade Out Current: 1 -> 0
-                fadeOutRenderer?.setVolume(1f - value)
-            }
-            volumeAnimator.start()
-            
             delay(animDuration)
             
             if (playlist.isNotEmpty()) {
@@ -302,10 +292,6 @@ class InfiniteLoopController(
             
             currentContainer.tag = "CURRENT"
             nextContainer.tag = "NEXT"
-
-            // CHỐT CHẶN AN TOÀN: Luôn set volume về 100% sau khi swap
-            // Bất kể animation có chạy xong hay không
-            currentRenderer?.setVolume(1.0f)
         }
     }
 
