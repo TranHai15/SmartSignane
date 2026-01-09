@@ -450,7 +450,8 @@ class MainActivity : BaseActivity() {
     private fun initSyncDataWork() {
         syncDataTimer.cancel()
         syncDataTimer = Timer() // Tạo một Timer mới sau khi hủy Timer cũ
-        syncDataTimer.schedule(ScheduleTimerTask(), 0)
+        // Check schedule every 10 seconds
+        syncDataTimer.schedule(ScheduleTimerTask(), 0, 10 * 1000)
 //        syncDataTimer.schedule(ScheduleTimerTask(), 0, 1 * 60 * 1000)
 
         signalRClient?.connect()

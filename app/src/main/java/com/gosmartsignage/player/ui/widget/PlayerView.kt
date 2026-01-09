@@ -89,7 +89,11 @@ class PlayerView(context: Context, attrs: AttributeSet?) : RelativeLayout(contex
         Log.d(TAG, "setPlayList: mediaList size = ${mediaList.size}")
         
         if (mediaList.isEmpty()) {
-            Log.w(TAG, "setPlayList: mediaList is empty")
+            Log.w(TAG, "setPlayList: mediaList is empty. Stopping playback.")
+            // Fix: Stop playback explicitly when playlist is cleared
+            infiniteLoopController?.stop()
+            infiniteLoopController = null
+            
             ivDefault.visibility = View.VISIBLE
             return
         }

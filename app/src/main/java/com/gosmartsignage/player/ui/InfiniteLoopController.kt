@@ -75,18 +75,31 @@ class InfiniteLoopController(
     }
 
     fun stop() {
+        Log.d(TAG, "Stopping loop and releasing resources...")
+        
+        // Cancel job first to stop loop logic
         loopJob?.cancel()
         loopJob = null
-        currentRenderer?.release()
-        nextRenderer?.release()
-        currentRenderer = null
-        nextRenderer = null
+        
+        // Release renderers on Main Thread
+        runBlocking {
+            withContext(Dispatchers.Main) {
+                currentRenderer?.release()
+                currentRenderer = null
+                
+                nextRenderer?.release()
+                nextRenderer = null
+                
+                currentContainer.removeAllViews()
+                nextContainer.removeAllViews()
+            }
+        }
         
         val oldScope = scope
         scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         oldScope.cancel()
         
-        Log.d(TAG, "Loop stopped")
+        Log.d(TAG, "Loop stopped completely")
     }
 
     private suspend fun playLoop() {

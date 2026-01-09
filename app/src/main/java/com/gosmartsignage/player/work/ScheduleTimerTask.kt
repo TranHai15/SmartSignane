@@ -191,6 +191,9 @@ class ScheduleTimerTask : TimerTask() {
                     "readyParsedDateTime: $readyParsedDateTime, readyParsedTimestamp: $readyParsedTimestamp"
                 )
 
+                // Capture old list for comparison
+                val oldReadyList = AppPreferences.readyScheduleList ?: emptyList()
+
                 val listReady = mutableListOf<Schedule>()
                 try {
                     AppPreferences.currentScheduleList?.forEach { schedule ->
@@ -219,17 +222,18 @@ class ScheduleTimerTask : TimerTask() {
                                     val endZonedDateTime = endDateTime.atZone(systemZoneOffset)
                                     val endTimestamp = endZonedDateTime.toEpochSecond() * 1000L
 
-                                    Log.d(
-                                        "scp",
-                                        "startTime: $startTime, startTimestamp: $startTimestamp"
-                                    )
-                                    Log.d("scp", "endTime: $endTime, endTimestamp: $endTimestamp")
-                                    Log.d("scp", "readyParsedTimestamp: $readyParsedTimestamp")
-
+                                    Log.e("ScheduleDebug", "--- Check Schedule: ${schedule.tenLichPhat} ---")
+                                    Log.e("ScheduleDebug", "Current Time: $formattedReadyTime | Timestamp: $readyParsedTimestamp")
+                                    Log.e("ScheduleDebug", "Range Start:  $startTime | Timestamp: $startTimestamp")
+                                    Log.e("ScheduleDebug", "Range End:    $endTime | Timestamp: $endTimestamp")
+                                    
                                     val marginBuffer = 5000
-                                    if (readyParsedTimestamp in (startTimestamp - marginBuffer)..(endTimestamp + marginBuffer)) {
+                                    val isMatch = readyParsedTimestamp in (startTimestamp - marginBuffer)..(endTimestamp + marginBuffer)
+                                    Log.e("ScheduleDebug", "Check Result: $isMatch (Zone: $systemZoneOffset)")
+
+                                    if (isMatch) {
                                         listReady.add(schedule)
-                                        Log.d("scp", "syncDataSchedule: $schedule")
+                                        Log.e("ScheduleDebug", ">>> ADDED TO READY LIST <<<")
                                         return@forEach
                                     }
                                 }
@@ -238,6 +242,16 @@ class ScheduleTimerTask : TimerTask() {
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
+                }
+
+                // Check if ready list has changed
+                val isReadyChanged = oldReadyList.size != listReady.size || 
+                        !oldReadyList.map { it.lichPhatID }.containsAll(listReady.map { it.lichPhatID }) ||
+                        !listReady.map { it.lichPhatID }.containsAll(oldReadyList.map { it.lichPhatID })
+
+                if (isReadyChanged) {
+                    Log.e("ScheduleTimerTask", "Ready schedule list changed! Updating UI...")
+                    isReadyScheduleHasUpdate = true
                 }
 
                 AppPreferences.readyScheduleList = listReady
