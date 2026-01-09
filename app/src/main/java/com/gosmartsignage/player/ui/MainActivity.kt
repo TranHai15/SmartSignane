@@ -250,8 +250,10 @@ class MainActivity : BaseActivity() {
                 rlPlayer.visibility = View.VISIBLE
                 playerView.setPlayList(it)
             } else {
-                Log.w("MainActivity", "mediaListLiveData is empty, hiding player")
+                Log.w("MainActivity", "mediaListLiveData is empty, hiding player and stopping playback")
                 rlPlayer.visibility = View.GONE
+                // Fix: Explicitly stop playback when list is empty
+                playerView.setPlayList(emptyList())
             }
         }
 

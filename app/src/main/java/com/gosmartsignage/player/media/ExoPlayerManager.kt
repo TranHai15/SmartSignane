@@ -136,7 +136,7 @@ class ExoPlayerManager(private val context: Context) {
     fun play() {
         exoPlayer?.let { player ->
             player.playWhenReady = true
-            Log.d(TAG, "Video playing")
+            Log.e(TAG, "ExoPlayer: START PLAYBACK [${player.hashCode()}]")
         }
     }
 
@@ -238,9 +238,21 @@ class ExoPlayerManager(private val context: Context) {
         currentPlayerView = null
         
         exoPlayer?.let { player ->
-            player.release()
-            exoPlayer = null
-            Log.d(TAG, "ExoPlayer released")
+            try {
+                Log.e(TAG, "ExoPlayer: STOP PLAYBACK REQUEST [${player.hashCode()}]")
+                // Ensure playback stops immediately
+                if (player.isPlaying) {
+                    player.stop()
+                    Log.e(TAG, "ExoPlayer: STOP CALLED")
+                }
+                player.clearMediaItems()
+                player.release()
+                Log.e(TAG, "ExoPlayer: STOP SUCCESS & RELEASED")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error releasing ExoPlayer: ${e.message}")
+            } finally {
+                exoPlayer = null
+            }
         }
     }
 

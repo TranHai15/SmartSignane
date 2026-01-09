@@ -55,215 +55,228 @@ class ScheduleTimerTask : TimerTask() {
     private val syncLock = Any()
 
     override fun run() {
-        // FIXED: Thread-safe check and launch
-        synchronized(syncLock) {
-            if (job?.isActive != true) {
-                syncDataSchedule()
+        try {
+            Log.e("TAG", "TimerTick: ${System.currentTimeMillis()}")
+            // FIXED: Thread-safe check and launch
+            synchronized(syncLock) {
+                if (job?.isActive != true) {
+                    syncDataSchedule()
+                } else {
+                    Log.w("TAG", "TimerTick: Previous job is still active, skipping.")
+                }
             }
+            Log.e("TAG", "${hashCode()} ScheduleTimerTask: ${Thread.currentThread().name}")
+        } catch (e: Throwable) {
+            Log.e("TAG", "CRITICAL ERROR in TimerTask run: ${e.message}")
+            e.printStackTrace()
         }
-        Log.e("TAG", "${hashCode()} ScheduleTimerTask: ${Thread.currentThread().name}")
     }
 
     private fun syncDataSchedule() {
         job = mainScope.launch {
-            val currentTimeMillis = System.currentTimeMillis()
-            Log.e("TAG", "syncDataTask start: $currentTimeMillis")
-            val licenseService = LicenseService()
-            val licenseInfo = licenseService.loadCurrentLicense()
-
+            // Fix: Global timeout for the entire sync job to prevent indefinite hanging
+            // This ensures job.isActive eventually becomes false even if something hangs
             try {
-                licenseService.verifyLicense(licenseInfo)
-            } catch (e: LicenseService.LicenseException) {
-                if (e.licenseInfo != null) {
-                    EventBus.getDefault().postSticky(MessageSyncDataEvent(e.message ?: ""))
-                } else {
-                    throw e
-                }
-            }
+                kotlinx.coroutines.withTimeout(60000L) {
+                    val currentTimeMillis = System.currentTimeMillis()
+                    Log.e("TAG", "syncDataTask start: $currentTimeMillis")
+                    val licenseService = LicenseService()
+                    val licenseInfo = licenseService.loadCurrentLicense()
 
-            // FIXED: Validate hardwareKey before API call
-            val hardwareKey = AppPreferences.licenseInfo?.hardwareKey
-            if (hardwareKey.isNullOrBlank()) {
-                Log.e("ScheduleTimerTask", "HardwareKey is null or blank, cannot sync schedule")
-                EventBus.getDefault().postSticky(EndSyncDataEvent(isSuccess = false, isNewSchedule = false))
-                return@launch
-            }
-
-            val scheduleInfoList: MutableList<Schedule> =
-                withContext(ioScope.coroutineContext) {
                     try {
-                        repo.getScheduleInfoList(hardwareKey).toMutableList()
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        Log.e("ScheduleTimerTask", "Error getting schedule list: ${e.message}")
-                        AppPreferences.rawScheduleList?.toMutableList() ?: mutableListOf()
+                        licenseService.verifyLicense(licenseInfo)
+                    } catch (e: LicenseService.LicenseException) {
+                        if (e.licenseInfo != null) {
+                            EventBus.getDefault().postSticky(MessageSyncDataEvent(e.message ?: ""))
+                        } else {
+                            throw e
+                        }
                     }
-                }
 
-            // ⭐ MOCK DATA ĐÃ TẮT - APP SẼ GỌI API NHƯ BÌNH THƯỜNG
-            // if (com.gosmartsignage.player.BuildConfig.DEBUG) {
-            //     Log.d("MockData", "Adding mock schedules for testing...")
-            //     
-            //     val mockSchedulePdf = createMockScheduleWithPdf()
-            //     scheduleInfoList.add(mockSchedulePdf)
-            //     
-            //     Log.d("MockData", "Added ${scheduleInfoList.size} schedules (including mock PDF)")
-            // }
+                    // FIXED: Validate hardwareKey before API call
+                    val hardwareKey = AppPreferences.licenseInfo?.hardwareKey
+                    if (hardwareKey.isNullOrBlank()) {
+                        Log.e("ScheduleTimerTask", "HardwareKey is null or blank, cannot sync schedule")
+                        EventBus.getDefault().postSticky(EndSyncDataEvent(isSuccess = false, isNewSchedule = false))
+                        return@withTimeout
+                    }
 
-            val hasModified = withContext(ioScope.coroutineContext) {
-                val result =
-                    gson.toJson(scheduleInfoList) != gson.toJson(AppPreferences.rawScheduleList)
-                if (result) {
-                    AppPreferences.rawScheduleList = scheduleInfoList
-                }
-                result
-            }
+                    val scheduleInfoList: MutableList<Schedule> =
+                        withContext(ioScope.coroutineContext) {
+                            try {
+                                repo.getScheduleInfoList(hardwareKey).toMutableList()
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                Log.e("ScheduleTimerTask", "Error getting schedule list: ${e.message}")
+                                AppPreferences.rawScheduleList?.toMutableList() ?: mutableListOf()
+                            }
+                        }
 
-            Log.e("TAG", "syncDataSchedule hasModified: $hasModified")
+                    val hasModified = withContext(ioScope.coroutineContext) {
+                        val result =
+                            gson.toJson(scheduleInfoList) != gson.toJson(AppPreferences.rawScheduleList)
+                        if (result) {
+                            AppPreferences.rawScheduleList = scheduleInfoList
+                        }
+                        result
+                    }
 
-            var isReadyScheduleHasUpdate = false
+                    Log.e("TAG", "syncDataSchedule hasModified: $hasModified")
 
-            if (hasModified) {
-                EventBus.getDefault().postSticky(StartSyncDataEvent())
+                    var isReadyScheduleHasUpdate = false
 
-                AppData.getInstance().clearAccessToken()
+                    if (hasModified) {
+                        EventBus.getDefault().postSticky(StartSyncDataEvent())
 
-                val newScheduleInfoList = syncNewSchedule(scheduleInfoList, currentTimeMillis)
+                        AppData.getInstance().clearAccessToken()
 
-                withContext(ioScope.coroutineContext) {
-                    AppPreferences.currentScheduleList = newScheduleInfoList
-                }
-                isReadyScheduleHasUpdate = true
-            } else {
-                val mediaCurrentScheduleErrorList = getMediaErrorListInCurrentSchedule()
+                        val newScheduleInfoList = syncNewSchedule(scheduleInfoList, currentTimeMillis)
 
-                if (mediaCurrentScheduleErrorList.isNotEmpty()) {
-                    EventBus.getDefault().postSticky(StartSyncDataEvent())
+                        withContext(ioScope.coroutineContext) {
+                            AppPreferences.currentScheduleList = newScheduleInfoList
+                        }
+                        isReadyScheduleHasUpdate = true
+                    } else {
+                        val mediaCurrentScheduleErrorList = getMediaErrorListInCurrentSchedule()
 
-                    AppData.getInstance().clearAccessToken()
+                        if (mediaCurrentScheduleErrorList.isNotEmpty()) {
+                            EventBus.getDefault().postSticky(StartSyncDataEvent())
 
-//                    val newMediaList = downLoadAllMediaFromMediaList(mediaCurrentScheduleErrorList)
-                    val newMediaList = mediaCurrentScheduleErrorList
+                            AppData.getInstance().clearAccessToken()
+
+        //                    val newMediaList = downLoadAllMediaFromMediaList(mediaCurrentScheduleErrorList)
+                            val newMediaList = mediaCurrentScheduleErrorList
+
+                            withContext(ioScope.coroutineContext) {
+
+                                val currentScheduleList =
+                                    AppPreferences.currentScheduleList ?: mutableListOf()
+
+                                for (i in currentScheduleList.indices) {
+                                    val mediaList = currentScheduleList[i].listMedia
+                                    currentScheduleList[i].listMedia =
+                                        mapMediaListFromAllScheduleMediaList(mediaList, newMediaList)
+                                }
+
+                                Log.e(
+                                    "TAG", "syncDataSchedule: schedule ${gson.toJson(currentScheduleList)}"
+                                )
+
+                                AppPreferences.currentScheduleList = currentScheduleList
+                            }
+
+                            isReadyScheduleHasUpdate = true
+                        }
+                    }
 
                     withContext(ioScope.coroutineContext) {
 
-                        val currentScheduleList =
-                            AppPreferences.currentScheduleList ?: mutableListOf()
+                        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
 
-                        for (i in currentScheduleList.indices) {
-                            val mediaList = currentScheduleList[i].listMedia
-                            currentScheduleList[i].listMedia =
-                                mapMediaListFromAllScheduleMediaList(mediaList, newMediaList)
-                        }
+                        val readyTimestamp = System.currentTimeMillis()
 
-                        Log.e(
-                            "TAG", "syncDataSchedule: schedule ${gson.toJson(currentScheduleList)}"
+                        val readyZonedDateTime = ZonedDateTime.ofInstant(
+                            Instant.ofEpochMilli(readyTimestamp),
+                            ZoneId.systemDefault()
                         )
 
-                        AppPreferences.currentScheduleList = currentScheduleList
-                    }
+                        val formattedReadyTime = readyZonedDateTime.format(formatter)
+                        Log.e("TAG", "formattedReadyTime: $formattedReadyTime")
 
-                    isReadyScheduleHasUpdate = true
-                }
-            }
+                        val readyParsedDateTime = LocalDateTime.parse(formattedReadyTime, formatter)
 
-            withContext(ioScope.coroutineContext) {
+                        val systemZoneOffset = ZoneOffset.from(readyZonedDateTime)
+                        val readyParsedTimestamp =
+                            readyParsedDateTime.atZone(systemZoneOffset).toEpochSecond() * 1000L
+                        Log.e(
+                            "TAG",
+                            "readyParsedDateTime: $readyParsedDateTime, readyParsedTimestamp: $readyParsedTimestamp"
+                        )
 
-                val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+                        // Capture old list for comparison
+                        val oldReadyList = AppPreferences.readyScheduleList ?: emptyList()
 
-                val readyTimestamp = System.currentTimeMillis()
+                        val listReady = mutableListOf<Schedule>()
+                        try {
+                            AppPreferences.currentScheduleList?.forEach { schedule ->
+                                if (schedule.chiaNgay == false) {
+                                    listReady.addAll(AppPreferences.currentScheduleList ?: mutableListOf())
+                                    return@forEach
+                                } else {
+                                    schedule.listScheduleDate?.forEach { scheduleTime ->
+                                        if (scheduleTime.ngayPhat?.isNotEmpty() == true && (scheduleTime.ngayPhat?.length
+                                                ?: 0) >= 11
+                                        ) {
 
-                val readyZonedDateTime = ZonedDateTime.ofInstant(
-                    Instant.ofEpochMilli(readyTimestamp),
-                    ZoneId.systemDefault()
-                )
+                                            val startTime = scheduleTime.ngayPhat?.substring(
+                                                0,
+                                                11
+                                            ) + scheduleTime.gioBatDau
+                                            val startDateTime = LocalDateTime.parse(startTime, formatter)
+                                            val startZonedDateTime = startDateTime.atZone(systemZoneOffset)
+                                            val startTimestamp = startZonedDateTime.toEpochSecond() * 1000L
 
-                val formattedReadyTime = readyZonedDateTime.format(formatter)
-                Log.e("TAG", "formattedReadyTime: $formattedReadyTime")
+                                            val endTime = scheduleTime.ngayPhat?.substring(
+                                                0,
+                                                11
+                                            ) + scheduleTime.gioKetThuc
+                                            val endDateTime = LocalDateTime.parse(endTime, formatter)
+                                            val endZonedDateTime = endDateTime.atZone(systemZoneOffset)
+                                            val endTimestamp = endZonedDateTime.toEpochSecond() * 1000L
 
-                val readyParsedDateTime = LocalDateTime.parse(formattedReadyTime, formatter)
+                                            Log.e("ScheduleDebug", "--- Check Schedule: ${schedule.tenLichPhat} ---")
+                                            Log.e("ScheduleDebug", "Current Time: $formattedReadyTime | Timestamp: $readyParsedTimestamp")
+                                            Log.e("ScheduleDebug", "Range Start:  $startTime | Timestamp: $startTimestamp")
+                                            Log.e("ScheduleDebug", "Range End:    $endTime | Timestamp: $endTimestamp")
+                                            
+                                            val marginBuffer = 5000
+                                            val isMatch = readyParsedTimestamp in (startTimestamp - marginBuffer)..(endTimestamp + marginBuffer)
+                                            Log.e("ScheduleDebug", "Check Result: $isMatch (Zone: $systemZoneOffset)")
 
-                val systemZoneOffset = ZoneOffset.from(readyZonedDateTime)
-                val readyParsedTimestamp =
-                    readyParsedDateTime.atZone(systemZoneOffset).toEpochSecond() * 1000L
-                Log.e(
-                    "TAG",
-                    "readyParsedDateTime: $readyParsedDateTime, readyParsedTimestamp: $readyParsedTimestamp"
-                )
-
-                // Capture old list for comparison
-                val oldReadyList = AppPreferences.readyScheduleList ?: emptyList()
-
-                val listReady = mutableListOf<Schedule>()
-                try {
-                    AppPreferences.currentScheduleList?.forEach { schedule ->
-                        if (schedule.chiaNgay == false) {
-                            listReady.addAll(AppPreferences.currentScheduleList ?: mutableListOf())
-                            return@forEach
-                        } else {
-                            schedule.listScheduleDate?.forEach { scheduleTime ->
-                                if (scheduleTime.ngayPhat?.isNotEmpty() == true && (scheduleTime.ngayPhat?.length
-                                        ?: 0) >= 11
-                                ) {
-
-                                    val startTime = scheduleTime.ngayPhat?.substring(
-                                        0,
-                                        11
-                                    ) + scheduleTime.gioBatDau
-                                    val startDateTime = LocalDateTime.parse(startTime, formatter)
-                                    val startZonedDateTime = startDateTime.atZone(systemZoneOffset)
-                                    val startTimestamp = startZonedDateTime.toEpochSecond() * 1000L
-
-                                    val endTime = scheduleTime.ngayPhat?.substring(
-                                        0,
-                                        11
-                                    ) + scheduleTime.gioKetThuc
-                                    val endDateTime = LocalDateTime.parse(endTime, formatter)
-                                    val endZonedDateTime = endDateTime.atZone(systemZoneOffset)
-                                    val endTimestamp = endZonedDateTime.toEpochSecond() * 1000L
-
-                                    Log.e("ScheduleDebug", "--- Check Schedule: ${schedule.tenLichPhat} ---")
-                                    Log.e("ScheduleDebug", "Current Time: $formattedReadyTime | Timestamp: $readyParsedTimestamp")
-                                    Log.e("ScheduleDebug", "Range Start:  $startTime | Timestamp: $startTimestamp")
-                                    Log.e("ScheduleDebug", "Range End:    $endTime | Timestamp: $endTimestamp")
-                                    
-                                    val marginBuffer = 5000
-                                    val isMatch = readyParsedTimestamp in (startTimestamp - marginBuffer)..(endTimestamp + marginBuffer)
-                                    Log.e("ScheduleDebug", "Check Result: $isMatch (Zone: $systemZoneOffset)")
-
-                                    if (isMatch) {
-                                        listReady.add(schedule)
-                                        Log.e("ScheduleDebug", ">>> ADDED TO READY LIST <<<")
-                                        return@forEach
+                                            if (isMatch) {
+                                                listReady.add(schedule)
+                                                Log.e("ScheduleDebug", ">>> ADDED TO READY LIST <<<")
+                                                return@forEach
+                                            }
+                                        }
                                     }
                                 }
                             }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+
+                        // Check if ready list has changed
+                        val isReadyChanged = oldReadyList.size != listReady.size || 
+                                !oldReadyList.map { it.lichPhatID }.containsAll(listReady.map { it.lichPhatID }) ||
+                                !listReady.map { it.lichPhatID }.containsAll(oldReadyList.map { it.lichPhatID })
+
+                        if (isReadyChanged) {
+                            if (listReady.isEmpty() && oldReadyList.isNotEmpty()) {
+                                 Log.e("ScheduleTimerTask", "Schedule ENDED! Switching to empty playlist.")
+                            } else {
+                                 Log.e("ScheduleTimerTask", "Ready schedule list changed! Updating UI...")
+                            }
+                            isReadyScheduleHasUpdate = true
+                        }
+
+                        AppPreferences.readyScheduleList = listReady
+                        
+                        Log.e("TAG", "syncDataSchedule: listReady size = ${listReady.size}")
+                        if (listReady.isNotEmpty()) {
+                            Log.e("TAG", "syncDataSchedule: listReady[0].listMedia size = ${listReady[0].listMedia?.size ?: 0}")
                         }
                     }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
 
-                // Check if ready list has changed
-                val isReadyChanged = oldReadyList.size != listReady.size || 
-                        !oldReadyList.map { it.lichPhatID }.containsAll(listReady.map { it.lichPhatID }) ||
-                        !listReady.map { it.lichPhatID }.containsAll(oldReadyList.map { it.lichPhatID })
-
-                if (isReadyChanged) {
-                    Log.e("ScheduleTimerTask", "Ready schedule list changed! Updating UI...")
-                    isReadyScheduleHasUpdate = true
+                    EventBus.getDefault().postSticky(EndSyncDataEvent(true, isReadyScheduleHasUpdate))
+                    Log.e("TAG", "syncDataTask end: ${System.currentTimeMillis()}")
                 }
-
-                AppPreferences.readyScheduleList = listReady
-                
-                Log.e("TAG", "syncDataSchedule: listReady size = ${listReady.size}")
-                if (listReady.isNotEmpty()) {
-                    Log.e("TAG", "syncDataSchedule: listReady[0].listMedia size = ${listReady[0].listMedia?.size ?: 0}")
-                }
+            } catch (e: Exception) {
+                Log.e("ScheduleTimerTask", "syncDataSchedule timeout or error: ${e.message}")
+                e.printStackTrace()
+                // Ensure we post end event even on error/timeout so UI/Logs know what happened
+                EventBus.getDefault().postSticky(EndSyncDataEvent(isSuccess = false, isNewSchedule = false))
             }
-
-            EventBus.getDefault().postSticky(EndSyncDataEvent(true, isReadyScheduleHasUpdate))
-            Log.e("TAG", "syncDataTask end: ${System.currentTimeMillis()}")
         }
     }
 

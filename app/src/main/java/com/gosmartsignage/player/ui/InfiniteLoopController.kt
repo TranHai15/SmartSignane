@@ -81,17 +81,23 @@ class InfiniteLoopController(
         loopJob?.cancel()
         loopJob = null
         
-        // Release renderers on Main Thread
-        runBlocking {
-            withContext(Dispatchers.Main) {
-                currentRenderer?.release()
-                currentRenderer = null
-                
-                nextRenderer?.release()
-                nextRenderer = null
-                
-                currentContainer.removeAllViews()
-                nextContainer.removeAllViews()
+        val cleanupAction = {
+            currentRenderer?.release()
+            currentRenderer = null
+            
+            nextRenderer?.release()
+            nextRenderer = null
+            
+            currentContainer.removeAllViews()
+            nextContainer.removeAllViews()
+        }
+
+        // Execute cleanup on Main Thread avoiding deadlock
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            cleanupAction()
+        } else {
+            CoroutineScope(Dispatchers.Main).launch {
+                cleanupAction()
             }
         }
         
